@@ -18,6 +18,7 @@ private struct ControlSnapshot: Decodable {
     let controls: [ButtonLayout]
     let groups: [ScrollLayout]
     let lang: String
+    let nickname: String?
 }
 
 private final class HoldButton: UIButton {
@@ -37,6 +38,8 @@ private final class PhotoButton: UIButton {
 final class GameControls: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
     weak var web: WKWebView?
     var onSettings: ((PauseSettings?) -> Void)?
+    var onNickname: ((String?, Bool) -> Void)?
+    var onInviteFriends: ((UIView?) -> Void)?
     private var buttons: [String: UIButton] = [:]
     private var models: [String: ButtonLayout] = [:]
     private var scrollViews: [String: UIScrollView] = [:]
@@ -73,6 +76,7 @@ final class GameControls: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
         defer { updating = false }
 
         onSettings?(snapshot.settings)
+        onNickname?(snapshot.nickname, snapshot.lang == "en")
         if let camera = snapshot.camera, camera.rect.count == 4 {
             let picker = cameraPicker ?? CameraPicker(frame: .zero)
             if cameraPicker == nil {
@@ -182,6 +186,10 @@ final class GameControls: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
     }
 
     func perform(_ id: String, _ phase: String) {
+        if id == "multiplayer-invite", phase == "tap" {
+            onInviteFriends?(buttons[id])
+            return
+        }
         if id == "jump", phase == "down" { jumpFeedback.prepare() }
         web?.callAsyncJavaScript("window.gameControls?.perform(id, phase)",
                                  arguments: ["id": id, "phase": phase], in: nil, in: .page, completionHandler: nil)

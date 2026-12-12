@@ -13,6 +13,11 @@
   for (const button of shortcuts.querySelectorAll('[data-sec="sky"], [data-daily]')) button.classList.remove('dev-only');
   const menu = byID('menu'), nav = menu.querySelector('nav'), pane = byID('mpane');
   const bar = byID('bar'), hud = byID('hud'), pad = byID('pad'), pause = byID('pause');
+  const invite = document.createElement('button');
+  invite.id = 'multiplayer-invite';
+  invite.type = 'button';
+  invite.hidden = true;
+  bar.append(invite);
   const photo = byID('photo'), preview = byID('ph-card');
   byID('ph-save').before(byID('ph-again'));
   const photoRail = document.createElement('div');
@@ -36,7 +41,8 @@
     go: 'figure.skiing.downhill', shoot: 'camera',
     'ph-back': 'chevron.backward', 'ph-reset': 'arrow.counterclockwise', 'ph-hide': 'eye.slash', 'ph-shut': 'camera.shutter.button',
     'ph-up': 'chevron.up', 'ph-dn': 'chevron.down', 'ph-again': 'chevron.backward', 'ph-save': 'square.and.arrow.down',
-    sky: 'sun.max', keys: 'gamecontroller', daily: 'mountain.2', fs: 'arrow.up.left.and.arrow.down.right'
+    sky: 'sun.max', keys: 'gamecontroller', mt: 'mountain.2', daily: 'mountain.2', mpgo: 'person.2',
+    fs: 'arrow.up.left.and.arrow.down.right', 'multiplayer-invite': 'person.badge.plus'
   };
   const quickPanel = document.createElement('section');
   quickPanel.id = 'home-panel';
@@ -158,6 +164,9 @@
   function sync() {
     pending = false;
     if (panelTrigger && (!title.classList.contains('on') || UI.open)) closeQuickPanel();
+    const multiplayer = typeof Net !== 'undefined';
+    const showInvite = multiplayer && Net.on && UI.state === 'run' && !UI.layerTop();
+    if (invite.hidden === showInvite) invite.hidden = !showInvite;
     const controls = [], groups = [];
     let camera = null, settings = null;
     elements.clear();
@@ -180,7 +189,7 @@
         b.setAttribute('aria-hidden', 'true');
         b.tabIndex = -1;
         let icon = symbols[id] || '', style = 'choice';
-        if (node === cta) { style = id === 'go' ? 'start' : 'shortcut'; icon ||= symbols[d.sec || 'daily']; }
+        if (node === cta) { style = id === 'go' ? 'start' : 'shortcut'; icon ||= symbols[d.sec || 'daily'] ?? ''; }
         if (node === pad || node === bar || node === photoRail || node === preview) style = 'round';
         if (root.dataset.controlLayout === 'compact' && b.parentElement === photoActions) style = 'photoPair';
         if (id === 'mn') icon = UI.open ? 'xmark' : 'line.3.horizontal';
@@ -199,16 +208,20 @@
       if (menu.classList.contains('on')) {
         settings = readPauseSettings(elements, false);
         settings.advancedMenu = UI.dev;
+        settings.inviteFriends = multiplayer;
       }
       else if (title.classList.contains('on')) add(cta, cta.scrollHeight > cta.clientHeight + 1 ? 'cta' : '');
       else if (hud.classList.contains('on')) add(pad);
       if (!settings && bar.classList.contains('on')) add(bar);
     }
-    const payload = { controls, groups, camera, settings, lang: I18N.en() ? 'en' : 'zh-Hans' };
+    const nickname = typeof Net !== 'undefined' ? Net.nicknamePrompt() : null;
+    const payload = { controls, groups, camera, settings, nickname, lang: I18N.en() ? 'en' : 'zh-Hans' };
     const current = JSON.stringify(payload);
     if (current !== previous) { previous = current; host.postMessage(payload); }
   }
   window.gameControls = {
+    nicknameChanged: schedule,
+    multiplayerChanged: schedule,
     sceneDidActivate() { Sound.refresh(); },
     selectCamera(id) {
       if (!hud.classList.contains('on') || UI.open || Photo.on || !Game.views?.some(v => v.id === id)) return;
@@ -244,6 +257,7 @@
   const photoHelp = pane.querySelector('section[data-sec="keys"] .note:last-child');
   function controlHelp() {
     shoot.setAttribute('aria-label', I18N.en() ? 'Photo' : '拍摄');
+    invite.setAttribute('aria-label', I18N.en() ? 'Invite friends' : '邀请朋友');
     byID('ph-again').setAttribute('aria-label', I18N.en() ? 'Back to camera' : '返回取景');
     if (help) help.textContent = I18N.en() ? 'Swipe the camera strip or tap a name to switch views. Drag with two fingers to look around.'
                                           : '左右滑动机位栏，或轻点名称切换视角。双指拖动可环顾四周。';

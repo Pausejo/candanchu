@@ -6,7 +6,7 @@
 //   - Bind tFarA = Vista.activeBgTex() (2048px tianji_vista.jpg) and tFarB = TianjiDepth.tex (1024x576 depth map).
 //   - Include TianjiDepth.WGSL_SNIPPET in pipeSky's lib array and call tianjiDepthPhoto(d, mu, col) when M.cs.w > 1.5.
 const TianjiDepth = (() => {
-  const DEPTH_URL = 'assets/tianji_depth.jpg';
+  const DEPTH_URL = self.coldSmokeMountainImages?.['tianji_depth.jpg'] ?? 'assets/tianji_depth.jpg';
   const D = {
     tex: null,
     ready: false,

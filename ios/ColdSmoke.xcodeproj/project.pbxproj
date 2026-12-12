@@ -14,6 +14,7 @@
 		BA153BC81101421FAF001002 /* GameControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA153BC81101421FAF001001 /* GameControls.swift */; };
 		BB153BC81101421FAF001002 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB153BC81101421FAF001001 /* CameraPicker.swift */; };
 		BC153BC81101421FAF001002 /* PauseMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC153BC81101421FAF001001 /* PauseMenu.swift */; };
+		BD153BC81101421FAF001002 /* MultiplayerNickname.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD153BC81101421FAF001001 /* MultiplayerNickname.swift */; };
 		C0822653B1377A96137F49D9 /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB67DF8914546C3AB40E5E3 /* GameController.swift */; };
 		CBA91E8BA8D4DD95534D00CF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D461D209A1DDCA0BD5133ED3 /* Foundation.framework */; };
 		CD0403B923EA2726C4EB086C /* MetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DCAD455FCECEBC49E71319 /* MetalRenderer.swift */; };
@@ -31,6 +32,7 @@
 		BA153BC81101421FAF001001 /* GameControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameControls.swift; sourceTree = "<group>"; };
 		BB153BC81101421FAF001001 /* CameraPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		BC153BC81101421FAF001001 /* PauseMenu.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PauseMenu.swift; sourceTree = "<group>"; };
+		BD153BC81101421FAF001001 /* MultiplayerNickname.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MultiplayerNickname.swift; sourceTree = "<group>"; };
 		BA153BC81101421FAF001003 /* game-controls.js */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.javascript; path = "game-controls.js"; sourceTree = "<group>"; };
 		CBDB97E4BFF7FABAE3AA431C /* ColdSmoke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ColdSmoke.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D461D209A1DDCA0BD5133ED3 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -68,6 +70,7 @@
 				BA153BC81101421FAF001001 /* GameControls.swift */,
 				BB153BC81101421FAF001001 /* CameraPicker.swift */,
 				BC153BC81101421FAF001001 /* PauseMenu.swift */,
+				BD153BC81101421FAF001001 /* MultiplayerNickname.swift */,
 				52FE7269C8F3E3B20A691B42 /* MetalBridge.swift */,
 				D8DCAD455FCECEBC49E71319 /* MetalRenderer.swift */,
 			);
@@ -221,6 +224,7 @@
 				BA153BC81101421FAF001002 /* GameControls.swift in Sources */,
 				BB153BC81101421FAF001002 /* CameraPicker.swift in Sources */,
 				BC153BC81101421FAF001002 /* PauseMenu.swift in Sources */,
+				BD153BC81101421FAF001002 /* MultiplayerNickname.swift in Sources */,
 				58BB12DC95ABDC35C21F44A7 /* MetalBridge.swift in Sources */,
 				CD0403B923EA2726C4EB086C /* MetalRenderer.swift in Sources */,
 			);

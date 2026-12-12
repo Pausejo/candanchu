@@ -306,6 +306,8 @@ html, body, #app, #view { background: transparent; }
 
 /* The slots provide geometry for UIKit. Preserve the jump charge ring outside its button. */
 .native-controls #app :is(#title, #bar, #menu, #pad, #photo) button { visibility: hidden !important; }
+.native-controls #app #mpbar #mpinv { display: none; }
+.native-controls #app #bar #multiplayer-invite:not([hidden]) { display: block; }
 .native-controls #app #jump.down::before { visibility: visible; }
 .native-controls #app #pad button { transform: none; }
 .native-controls #app #bar, .native-controls #app #more {

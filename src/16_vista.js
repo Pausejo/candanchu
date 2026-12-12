@@ -166,8 +166,8 @@ const Vista = (() => {
     }
   };
   // Approach B: high-res panoramic vista paintings lazy-loaded asynchronously into GPU textures (works identically on WebGPU & WebGL2)
-  const TIANJI_BG_URL = 'assets/tianji_vista.jpg';
-  const REDROCK_BG_URL = 'assets/redrock_vista.jpg';
+  const TIANJI_BG_URL = self.coldSmokeMountainImages?.['tianji_vista.jpg'] ?? 'assets/tianji_vista.jpg';
+  const REDROCK_BG_URL = self.coldSmokeMountainImages?.['redrock_vista.jpg'] ?? 'assets/redrock_vista.jpg';
   let alpBgLoading = false, redBgLoading = false;
   function loadBgImg(url, onDone, onErr) {
     if (!gfx || typeof Image === 'undefined' || !url || url.startsWith('__')) return false;

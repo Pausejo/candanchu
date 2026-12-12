@@ -268,7 +268,7 @@ const Net = self.Net = (() => {
   N.invite = function () {
     // (a friend comes to the same mountain and the same room as everyone, robots included: the link is the page itself, and the relay puts
     // a newcomer where people already are. A private room left the player alone with nobody to find (owner 2026-11-24 19:06 UTC))
-    const link = location.origin + location.pathname + location.search;
+    const link = /*native{*/ PL.nativeWindow ? 'https://huisky.xyz/cold-smoke/play' : /*}native*/ location.origin + location.pathname + location.search;
     try { navigator.clipboard.writeText(link).catch(() => { }); } catch (e) { }
     say(tx('链接已复制，发给朋友，打开后点「一起滑」就能在山上碰到你：', 'Link copied. Friends who open it and press Ski together meet you here: ') + link, 6);
     return link;
@@ -278,20 +278,32 @@ const Net = self.Net = (() => {
   // ---- the name: a small panel, the first time 一起滑 is pressed and whenever the player taps their own name in the bar. It is a layer
   // (19_ui.js U.layer): 返回, Esc or the phone's back closes it. then(): what to do once it is kept (push off)
   let nk = null, who = null, whoT = 0;
+  let nickOpen = false, afterNick = null;
+  N.nicknamePrompt = () => nickOpen ? me.name : null;
+  N.randomNickname = drawNick;
+  N.finishNickname = nickClose;
   function nick(then) {
     ui(); if (!nk) return then && then();
-    const inp = nk.querySelector('input'); inp.value = me.name; nk.classList.add('on'); nk.then = then || null;
+    if (nickOpen) return;
+    nickOpen = true; afterNick = then || null;
     if (typeof UI !== 'undefined' && UI.layer) UI.layer('mpnick', true, () => nickClose(false));
-    setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { } }, 50);
+    if (self.gameControls?.nicknameChanged) self.gameControls.nicknameChanged();
+    else {
+      const inp = nk.querySelector('input'); inp.value = me.name; nk.classList.add('on');
+      setTimeout(() => { if (nickOpen) try { inp.focus(); inp.select(); } catch (e) { } }, 50);
+    }
   }
-  function nickClose(keep) {
-    if (!nk || !nk.classList.contains('on')) return;
-    const v = nk.querySelector('input').value.replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 12);
+  function nickClose(keep, value = nk?.querySelector('input').value) {
+    if (!nickOpen) return;
+    const next = afterNick;
+    nickOpen = false; afterNick = null;
     nk.classList.remove('on'); if (typeof UI !== 'undefined' && UI.layer) UI.layer('mpnick', false);
-    if (!keep) { nk.then = null; return; }
+    self.gameControls?.nicknameChanged?.();
+    if (!keep) return;
+    const v = value.replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 12);
     me.name = v || me.name; me.set = true; keepMe(); hud();
     if (N.ws && N.ws.readyState === 1) { const r = N.want; N.onHi = null; connect(r); }          // (the others are told the new name: join again)
-    const t = nk.then; nk.then = null; if (t) t();
+    if (next) next();
   }
 
   // ---- what is shown: the bar, the names over the others, the few words
@@ -406,7 +418,11 @@ const Net = self.Net = (() => {
     bar.style.right = Math.round(ra.right - rb.right) + 'px'; bar.style.top = Math.round(y) + 'px';
   }
   function hud() {
-    if (!bar) return; bar.classList.toggle('on', N.on);
+    if (!bar) return;
+    if (bar.classList.contains('on') !== N.on) {
+      bar.classList.toggle('on', N.on);
+      self.gameControls?.multiplayerChanged?.();
+    }
     const n = N.peers.size + 1, w = { connecting: tx('正在连接…', 'Connecting…'), retry: tx('断开了，正在重连…', 'Reconnecting…'), full: tx('房间满了', 'Room is full'), error: tx('连不上服务器', 'Can\'t reach the server') }[N.state];
     const cmp = bar.classList.contains('cmp');
     bar.querySelector('#mpn').innerHTML = '<i style="background:' + CSS(COLS[me.c]) + '"></i>' + (w || (cmp ? tx(n + ' 人', n + ' here') : (N.room && N.room !== 'pub' ? tx('朋友房间 ', 'Friends ') + N.room + ' · ' : tx('一起滑 · ', 'Together · ')) + tx('山上 ' + n + ' 人', n + ' on the mountain')));

@@ -16,6 +16,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
     private var lastViewport: CGSize?
     private var gameURL: URL?
     private var menuHost: UIHostingController<PauseMenu>?
+    private var nicknameHost: UIHostingController<MultiplayerNickname>?
     private var menuBar: CGRect = .null
     private var menuModel: PauseMenuModel?
     private weak var controls: GameControls?
@@ -97,6 +98,8 @@ final class GameController: UIViewController, WKNavigationDelegate {
         #endif
         overlay.navigationDelegate = self
         controls.onSettings = { [weak self] in self?.showSettings($0) }
+        controls.onNickname = { [weak self] name, english in self?.showNickname(name, english: english) }
+        controls.onInviteFriends = { [weak self] anchor in self?.shareInvite(from: anchor) }
         controls.web = overlay
         self.controls = controls
         web = overlay
@@ -114,7 +117,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
             host.removeFromParent()
             menuHost = nil
             menuModel = nil
-            web?.accessibilityElementsHidden = false
+            web?.accessibilityElementsHidden = nicknameHost != nil
             return
         }
         if let model = menuModel {
@@ -135,6 +138,64 @@ final class GameController: UIViewController, WKNavigationDelegate {
         host.didMove(toParent: self)
         menuHost = host
         menuModel = model
+        if let nicknameHost {
+            host.view.accessibilityElementsHidden = true
+            view.bringSubviewToFront(nicknameHost.view)
+        }
+    }
+
+    private func showNickname(_ name: String?, english: Bool = false) {
+        guard let name else {
+            guard let host = nicknameHost else { return }
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+            nicknameHost = nil
+            controls?.accessibilityElementsHidden = false
+            menuHost?.view.accessibilityElementsHidden = false
+            web?.accessibilityElementsHidden = menuHost != nil
+            UIAccessibility.post(notification: .screenChanged, argument: nil)
+            return
+        }
+        guard nicknameHost == nil else { return }
+        let panel = MultiplayerNickname(name: name, english: english, shuffle: { [weak self] reply in
+            self?.web?.callAsyncJavaScript("return window.Net.randomNickname()", arguments: [:], in: nil, in: .page) { result in
+                if case let .success(name as String) = result { reply(name) }
+            }
+        }, finish: { [weak self] draft in
+            self?.web?.callAsyncJavaScript("window.Net.finishNickname(keep, name)", arguments: ["keep": draft != nil, "name": draft ?? ""],
+                                          in: nil, in: .page, completionHandler: nil)
+        })
+        let host = UIHostingController(rootView: panel)
+        host.overrideUserInterfaceStyle = .dark
+        host.view.backgroundColor = .clear
+        host.view.accessibilityViewIsModal = true
+        controls?.accessibilityElementsHidden = true
+        menuHost?.view.accessibilityElementsHidden = true
+        web?.accessibilityElementsHidden = true
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        nicknameHost = host
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+    }
+
+    private func shareInvite(from anchor: UIView?) {
+        guard presentedViewController == nil, let link = URL(string: "https://huisky.xyz/cold-smoke/play") else { return }
+        let share = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+        if let popover = share.popoverPresentationController {
+            if let anchor {
+                popover.sourceView = anchor
+                popover.sourceRect = anchor.bounds
+            } else {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+        }
+        present(share, animated: true)
     }
 
     override func viewDidLayoutSubviews() {
@@ -264,6 +325,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
     }
 
     private func showError(_ text: String) {
+        showNickname(nil)
         showSettings(nil)
         web?.isHidden = true
         controls?.isHidden = true

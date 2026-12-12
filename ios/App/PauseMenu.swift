@@ -20,6 +20,7 @@ struct PauseSettings: Decodable, Equatable {
     let running, direct, english, sound, daily: Bool
     var bodyControls: Bool?
     var advancedMenu: Bool?
+    var inviteFriends: Bool?
     let versions: [Versions]
     let help: [Gesture]
 }
@@ -229,6 +230,16 @@ struct PauseMenu: View {
                 }.padding(.horizontal, 10).padding(.vertical, 6)
             }
             Divider()
+            if s.inviteFriends == true {
+                Button { send("multiplayer-invite") } label: {
+                    Label(t("邀请朋友", "Invite friends"), systemImage: "person.badge.plus")
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("multiplayer-invite")
+                .padding(.horizontal, 12)
+            }
             resume().padding(12)
         }.modifier(PaneGlass())
     }
