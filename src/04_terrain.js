@@ -447,6 +447,7 @@ const Terrain = (() => {
     uni.tc[0] = L.cx & 255; uni.tc[1] = L.cz & 255; uni.tc[2] = last ? (L.cx & 255) : ((L.cx / 2) & 255); uni.tc[3] = last ? (L.cz & 255) : ((L.cz / 2) & 255);
     uni.p[0] = HREF_SLOPE * origin[2] - origin[1]; uni.p[1] = L.l; uni.p[2] = last ? 1 : 0.5; uni.p[3] = T.sheen;
     uni.alp[0] = (typeof Course !== 'undefined' && Course.style === 'redrock') ? 2 : ((typeof Course !== 'undefined' && Course.alpine) ? 1 : 0);
+    uni.alp[1] = typeof Trees !== 'undefined' && Trees.wood && Trees.wood.on ? Trees.wood.far : 0;
     return Lc;
   }
   function ringFor(L) {
@@ -1216,7 +1217,8 @@ fn frag(v: VOut) -> FOut {
     col = mix(col, rc, rock * (1.0 - select(0.9 * lip, rrLedgeSnow * 0.96, M.alp.x > 1.5)));
   }
   // distant forest reads as a dark speckled carpet with long shadows
-  let carpet: f32 = sm.w * smoothstep(390.0, 470.0, dist);
+  // (where the far forest is drawn, 99a_treesfar.js, its own trees carry it: the floor under them keeps a third of the tint; M.alp.y: how far they go)
+  let carpet: f32 = sm.w * smoothstep(390.0, 470.0, dist) * mix(1.0, 0.35, step(1.0, M.alp.y) * (1.0 - smoothstep(M.alp.y * 0.72, M.alp.y * 0.96, dist)));
   if (carpet > 0.001) {
     let sp2: f32 = tex(tNoise, wxz / 61.0).z * 0.5 + d1.z * 0.5;
     let k: f32 = smoothstep(0.30, 0.62, sp2 * (0.55 + sm.w));

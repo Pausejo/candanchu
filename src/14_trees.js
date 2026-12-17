@@ -1011,6 +1011,8 @@ const Trees = (() => {
     if (nFar) gfx.draw(pipeCardShadow, { u: { p: [0, 0, 0, 0] }, tex: { tA: atlasA }, vb: [farBuf], count: 2 * NSEG + 2, instances: nFar });
   };
   T.isBaked = () => baked;
+  // (what the far forest, 99a_treesfar.js, grows the same trees from and takes their pictures with)
+  T.describe = describe; T.NF = NF; T.HWV = HWV; T.card = { V0, V1 };
   return T;
 })();
 
