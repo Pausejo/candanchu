@@ -1,4 +1,4 @@
-# Compila el juego y lo publica en GitHub Pages: https://pausejo.github.io/cold-smoke/
+# Compila el juego y lo publica en GitHub Pages: https://pausejo.github.io/candanchu/
 # En una pull request solo comprueba que compila; se publica al llegar a main (o a mano, desde la pestaña Actions).
 name: Pages
 
