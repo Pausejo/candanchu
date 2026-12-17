@@ -78,7 +78,10 @@ const TripoSkin = (() => {
     }
     return { verts, bw, idx, nv: d.nv, ni: d.ni };
   }
+  // (another set of clothes for the same figure, 99zg_personajes.js: a picture of the same lay-out, shown in place of its own; null: its own)
+  let worn = null; const dress = t => { worn = t; };
   function texture(gfx) {
+    if (worn) return worn;
     if (texObj) return texObj;
     const p = new Uint8Array([220, 90, 30, 255]);
     texObj = gfx.texture({ w: 1, h: 1, format: 'rgba8', data: p, filter: 'linear', wrap: 'clamp' });
@@ -130,5 +133,5 @@ const TripoSkin = (() => {
     }
     return ormObj;
   }
-  return { decode, buildFor, texture, normalTex, ormTex };
+  return { decode, buildFor, texture, normalTex, ormTex, dress, uri: TEX_URI };
 })();

@@ -1452,7 +1452,7 @@ fn hdBuff(p: vec3f) -> f32 { return skMin(skMin(skEll(p, ${E3(H.face, 0)}, ${E3(
     const skinTex = typeof TripoSkin !== 'undefined' ? TripoSkin.texture(gfx) : Tex.detail;
     const skinNrm = typeof TripoSkin !== 'undefined' && TripoSkin.normalTex ? TripoSkin.normalTex(gfx) : Tex.detail;
     const skinOrm = typeof TripoSkin !== 'undefined' && TripoSkin.ormTex ? TripoSkin.ormTex(gfx) : Tex.detail;
-    gfx.draw(pipe, { u: { p: clo.p, q: clo.q, r: nite, s: K.lensCut || CUT0, c: COL0, w: cw }, tex: { tBones: boneTex, tDetail: Tex.detail, tShadow: shadowTex, tSky: skyTex, tSkin: skinTex, tSkinN: skinNrm, tSkinM: skinOrm }, vb: [vb, vb2], ib, count });
+    gfx.draw(pipe, { u: { p: clo.p, q: clo.q, r: nite, s: K.lensCut || CUT0, c: K.tint || COL0, w: cw }, tex: { tBones: boneTex, tDetail: Tex.detail, tShadow: shadowTex, tSky: skyTex, tSkin: skinTex, tSkinN: skinNrm, tSkinM: skinOrm }, vb: [vb, vb2], ib, count });
   };
   K.drawShadow = function () { wantBody(); gfx.draw(pipeShadow, { u: { p: [0, 0, 0, 0] }, tex: { tBones: boneTex }, vb: [vb, vb2], ib, count }); };
   // ---- 一起滑 (99b_net.js): the other skiers on the mountain are this same figure, drawn again from bones that came over the network.
@@ -1880,7 +1880,7 @@ fn frag(v: VOut) -> FOut {
     specS = mix(mix(1.0, 2.4, max(steel, bev)), 0.5, top); specS = mix(specS, 0.7, base); specP = mix(90.0, 140.0, steel);
     gloss = mix(mix(0.18, 0.55, max(steel, bev)), 0.10, top); gloss = mix(gloss, 0.14, base);
   } else if (id < 10.5) {    // poles
-    alb = mix(${V(L.pole.alb)}, ${V(L.poleGrip.alb)}, step(-0.105, v.mat.z));
+    alb = mix(${V(L.pole.alb)}, mix(${V(L.poleGrip.alb)}, M.c.rgb, step(0.5, M.c.w)), step(-0.105, v.mat.z));
     alb = mix(alb, ${V(L.poleBasket.alb)}, step(v.mat.z, -1.025) * step(-1.06, v.mat.z));   // baskets: dark (in a tuck they point straight back at the lens, and pale ones read as a pair of eyes)
     specS = ${F(L.pole.specS)}; specP = ${F(L.pole.specP)}; gloss = ${F(L.pole.gloss)};
   } else if (id > 14.5) {    // Tripo3D Full PBR (Albedo + 1024px NormalGL + Metallic/Roughness ORM + Sky/Snow IBL reflection)
@@ -1909,7 +1909,9 @@ fn frag(v: VOut) -> FOut {
     shell = 0.38 * (1.0 - pMetal);
     sd = 1.0;
     // Head styling: orange ribbed beanie + sleek dark goggle strap + iridium gold-orange mirror goggles + cool slate-grey technical gaiter
-    let inHead: f32 = step(length(hd3), 0.19);
+    // (dressed as somebody else, 99zg_personajes.js, M.c.w = 1: the picture has the head painted as it is to be, and its alpha says what is the pack)
+    let own: f32 = 1.0 - step(0.5, M.c.w);
+    let inHead: f32 = step(length(hd3), 0.19) * own;
     let beanieCut: f32 = mix(0.020, -0.028, smoothstep(-0.02, 0.05, hd3.z));
     let gogStrap: f32 = inHead * smoothstep(0.018, 0.012, abs(hd3.y - 0.002)) * step(-0.03, hd3.z) * smoothstep(0.32, 0.22, max(ts.r, max(ts.g, ts.b)));
     let isBeanie: f32 = inHead * smoothstep(beanieCut - 0.005, beanieCut + 0.007, hd3.y) * smoothstep(0.32, 0.22, max(ts.r, max(ts.g, ts.b))) * (1.0 - gogStrap);
@@ -1946,7 +1948,7 @@ fn frag(v: VOut) -> FOut {
       cloth = mix(cloth, 0.0, isGogLens);
     }
     // Detect the flat brown Tripo backpack shell on the back (tl.z > 0.095) and upgrade to matte dark ballistic technical freeride pack
-    let isBrownPack: f32 = step(0.095, tl.z) * smoothstep(0.38, 0.48, ts.r) * smoothstep(0.82, 0.72, ts.r) * smoothstep(0.14, 0.22, ts.b) * smoothstep(0.50, 0.40, ts.r - ts.b);
+    let isBrownPack: f32 = step(0.095, tl.z) * mix(1.0 - ts.a, smoothstep(0.38, 0.48, ts.r) * smoothstep(0.82, 0.72, ts.r) * smoothstep(0.14, 0.22, ts.b) * smoothstep(0.50, 0.40, ts.r - ts.b), own);
     // Crisp Gore-Tex fabric micro-folds & woven texture
     let fGrid: f32 = sin(bp.x * 260.0) * sin(bp.y * 260.0) * saturate(1.4 - px * 180.0);
     fold = 0.0024 * skN(bp.xy * 16.0 + bp.zz * vec2f(12.0, 10.0)) * saturate(1.6 - px * 50.0) + 0.00045 * fGrid;
@@ -1973,7 +1975,7 @@ fn frag(v: VOut) -> FOut {
       let cZip: f32 = smoothstep(0.0035, 0.0012, abs(tl.x)) * step(-0.155, tl.y) * step(tl.y, -0.035);
       let zPull: f32 = smoothstep(0.009, 0.004, length(vec2f(tl.x, tl.y + 0.045)));
       pAlb = mix(pAlb, vec3f(0.010, 0.010, 0.012), cZip);
-      pAlb = mix(pAlb, vec3f(0.95, 0.28, 0.03), zPull);
+      pAlb = mix(pAlb, mix(M.c.rgb, vec3f(0.95, 0.28, 0.03), own), zPull);
       // Two vertical webbing compression straps + dark buckles
       let stD: f32 = abs(abs(tl.x) - 0.078);
       let strap: f32 = smoothstep(0.012, 0.008, stD) * step(-0.22, tl.y) * step(tl.y, 0.14);
