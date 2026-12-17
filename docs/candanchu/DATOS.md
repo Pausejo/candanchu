@@ -10,6 +10,12 @@ Modelo digital del terreno MDT05 © Instituto Geográfico Nacional de España, [
 
 Se han usado 62 vías con piste:type=downhill, incluidas 57 con nombre, dos de ellas freeride, y cinco sin nombre. Hay 24 vías de remonte dentro del dominio. Se excluyó el enlace a Astún. Se han orientado por altura. Anchuras, tratamiento de la nieve, velocidad de los remontes y balizamiento son aproximaciones para el juego.
 
+## Edificios y postes
+
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), también bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) y de la misma área. Se descargó el 17 de diciembre de 2026. `tools/candanchu-obra.js` genera `src/03xb_candanchu_obra.js` y `edificios.geojson` a partir de esa descarga.
+
+Se incluyen los edificios a menos de 700 m de una pista o un remonte, salvo ruinas y abandonados. Se guardan el nombre, la planta, las alturas y el identificador de vía. Si no constan las alturas, se estiman por el tipo y la superficie. De cada remonte se guardan las plazas, la capacidad por hora y qué puntos de su trazado son postes.
+
 ## Formato de los datos
 
 La referencia local es longitud −0,5564651 y latitud 42,7716. X crece hacia el este, Z hacia el sur. X = (lon + 0,5564651) × 81835. Z = (42,7716 − lat) × 111090 − 14. Las alturas del motor son relativas a 2240 m. La cuadrícula global tiene 1401 × 1301 nodos. Las celdas miden 5 m. El origen está en (−1700, −3020).
