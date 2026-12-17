@@ -47,10 +47,11 @@ What makes it unusual is what the repository **doesn't** contain:
 | Action | Keyboard | Phone | WebXR on Apple Vision Pro |
 |---|---|---|---|
 | Turn | ← → or A D | drag left / right (or tilt) | lean or tip your head left / right |
-| Drive the edges in a turn (lower, tighter) | ↓ or S held while turning | drag the steering finger down | head back |
-| Weight on the tips: the tails skid, you slow down | ↑ or W | drag the steering finger up | head forward |
+| Brake; once stopped, step back | ↓ or S | drag the steering finger down | head back |
+| Push on with the poles, uphill too; at speed, tuck | ↑ or W | drag the steering finger up | head forward |
 | Jump (hold to load up) | Space | hold the Jump button, let go | hold a left-hand pinch, let go |
-| Tuck for speed | Shift | hold the Tuck button | hold a right-hand pinch |
+| Tuck for speed; in a turn, drive the edges (tighter) | Shift | hold the Tuck button | hold a right-hand pinch |
+| Look around, whichever way you ski | mouse (click to take hold of it, Esc to let go; C back behind you) | two fingers | turn your head |
 | Change camera | V (Shift+V back) | camera button above Jump | (chase camera only) |
 | Menu / pause | Esc | corner button | Digital Crown leaves Immersive, the menu is waiting |
 | Photo mode (everything frozen, free camera) | menu → Photo · drag to look, WASD / Q E to move, wheel to zoom, Enter to shoot, Esc back | menu → 拍照 · drag on the right to look, stick on the left to move, pinch to zoom, round button to shoot | |
@@ -159,10 +160,11 @@ If you like it, a ⭐ helps other people find it.
 | 动作 | 键盘 | 手机 | Apple Vision Pro 网页沉浸模式 |
 |---|---|---|---|
 | 转弯 | ← → 或 A D | 左右拖动（或倾斜手机） | 头往左右歪或身体往左右挪 |
-| 压刃（转弯时按住：更低、拐得更急） | 转弯时按住 ↓ 或 S | 转弯的手指往下拖 | 头往后 |
-| 压板头（板尾甩出去搓雪减速） | ↑ 或 W | 转弯的手指往上拖 | 头往前 |
+| 刹车；停住后再按住，往后退 | ↓ 或 S | 转弯的手指往下拖 | 头往后 |
+| 前进：撑杖，也能上坡；快的时候压低加速 | ↑ 或 W | 转弯的手指往上拖 | 头往前 |
 | 跳（按住蓄力） | 空格 | 按住「跳」，松开起跳 | 左手捏住，松开起跳 |
-| 压低加速 | Shift | 按住「加速」 | 右手捏住 |
+| 压低加速；转弯时压刃拐得更急 | Shift | 按住「加速」 | 右手捏住 |
+| 看四周，和滑行方向无关 | 鼠标（点一下画面抓住，Esc 放开；C 回到身后） | 两指拖动 | 转头 |
 | 换机位 | V（Shift+V 往回） | 「跳」上方的机位按钮 | （只有追身机位） |
 | 菜单 / 暂停 | Esc | 角上的按钮 | 按数码表冠退出沉浸模式，菜单在外面等着 |
 | 拍照模式（一切定住，自由镜头） | 菜单 → 拍照 · 拖动鼠标转视角，WASD / Q E 移动，滚轮缩放，回车拍照，Esc 返回 | 菜单 → 拍照 · 右边拖动转视角，左边摇杆移动，双指缩放，圆按钮拍照 | |

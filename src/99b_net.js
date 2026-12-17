@@ -39,11 +39,13 @@ const Net = self.Net = (() => {
   const NICK = ['小林', 'Amy', '雪地里的猫', 'Leo', '阿飞', 'Mia', '老王滑雪', 'Sam', '一颗橙子', 'Nina', '北风', 'Jack', '小雪球', 'Emma', '大熊', 'Tom',
     '周五下班就去滑', 'Ivy', '松果', 'Max', '阿琳', 'Zoe', '慢慢滑', 'Ben', '月亮湾', 'Lily', '飞鱼', 'Eric', '布丁', 'Ruby', '小满', 'Alex', '阿雪', 'Coco',
     '山顶见', 'Ryan', '白茶', 'Ella', '风筝', 'Daniel', '豆豆', 'Grace', '雪糕', 'Kai', '初雪', 'Luna', '老张', 'Owen', '小周', 'Chloe', '粉雪一号', 'Jay'];
-  const drawNick = () => NICK[Math.floor(Math.random() * NICK.length)];
+  // (in English only the ones written in letters; a name drawn before, and never kept by the player, is drawn again)
+  const HAN = /[\u3400-\u9fff]/, EN = typeof I18N !== 'undefined' && I18N.en();
+  const drawNick = () => { const L = EN ? NICK.filter(n => !HAN.test(n)) : NICK; return L[Math.floor(Math.random() * L.length)]; };
   // who I am: a name and a colour, kept on this device (me.name: theirs or drawn; me.set: they have seen and kept it)
   let me = null; try { me = JSON.parse(store.get('cs.mp.me') || 'null'); } catch (e) { }
   if (!me || !(me.c >= 0 && me.c < COLS.length)) me = { c: Math.floor(Math.random() * COLS.length) };
-  if (typeof me.name !== 'string' || !me.name.trim()) me.name = drawNick();
+  if (typeof me.name !== 'string' || !me.name.trim() || EN && !me.set && HAN.test(me.name)) me.name = drawNick();
   const keepMe = () => { if (!N.isBot) store.set('cs.mp.me', JSON.stringify(me)); };
   keepMe();
   N.isBot = QS.has('mpbot');

@@ -342,6 +342,9 @@ const Game = (() => {
     Course.mogK = S.mogKe; const h = Course.height(p[0], p[2], 0.5), nn = Course.normal(p[0], p[2], 0.35); n[0] = nn[0]; n[1] = nn[1]; n[2] = nn[2]; Course.mogK = 1;
     const c = Course.at(-p[2], pc); S.powder = c.powder; S.h = h; S.u = u;
     if (S.sbStand) { boardStand(dt, u, h, n); return; }
+    // (free riding, 99ze_control.js: the skis point where the skier turns them and hold their line across the hill; nothing in the slope turns or
+    // pushes the skier. Slow on skis, the whole step is its own: turning on the spot, pushing on up the hill, standing still)
+    const FREE = !!G.free, FREESKI = FREE && !boardOn(); if (FREESKI && G.freeStep(dt, u, h, n)) return;
     let e = p[1] - h, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
     // out of leg. What is left of the speed INTO the snow is lost in the blow: it is taken along the snow's own normal, so the speed along
     // the slope is kept and nothing is added. (Setting the vertical speed alone, as this did, pushed the body up any face that rose under it
@@ -368,7 +371,7 @@ const Game = (() => {
     // tangent frame on the snow: t along travel, r to the skier's right
     let tx = v[0] - n[0] * vn, ty = v[1] - n[1] * vn, tz = v[2] - n[2] * vn; const sp = Math.hypot(tx, ty, tz);
     let fx = n[0] * n[1], fy = n[1] * n[1] - 1, fz = n[2] * n[1]; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;    // fall line
-    if (sp < 0.3) { tx = fx; ty = fy; tz = fz; } else { tx /= sp; ty /= sp; tz /= sp; }
+    if (sp < 0.3) { const q = FREESKI && G.freeLine(n); tx = q ? q[0] : fx; ty = q ? q[1] : fy; tz = q ? q[2] : fz; } else { tx /= sp; ty /= sp; tz /= sp; }
     const rx = ty * n[2] - tz * n[1], ry = tz * n[0] - tx * n[2], rz = tx * n[1] - ty * n[0];
     S.t[0] = tx; S.t[1] = ty; S.t[2] = tz; S.r[0] = rx; S.r[1] = ry; S.r[2] = rz; S.speed = sp;
 
@@ -403,7 +406,7 @@ const Game = (() => {
     // waits only for a body that is over on an edge or skis that are across)
     // (turning brake b: and not while the player is steering. A skier holding a turn round to a stop does not pole out of it; poling there
     // kept a held turn going at 12-16 km/h for ever)
-    S.autoP = sound && !(TB && Math.abs(u) > 0.3) && Math.abs(S.lean) < 0.16 && Math.abs(S.beta) < 0.25 && !S.jOn && sp < (S.autoP ? V_AUTO1 : V_AUTO);
+    S.autoP = !FREESKI && sound && !(TB && Math.abs(u) > 0.3) && Math.abs(S.lean) < 0.16 && Math.abs(S.beta) < 0.25 && !S.jOn && sp < (S.autoP ? V_AUTO1 : V_AUTO);
     const more = sound && (calm && (S.dpGo > 0 || Input.tuck && sp < V_HOLD) || S.autoP);
     S.dpMore = more;
     // (单板, owner 2026-11-24 18:01 UTC: "单板时候你一旦加速，它就给原地往前推，这样设定简单一点": a rider on a board cannot step off it and push
@@ -456,7 +459,7 @@ const Game = (() => {
     let uE = u, hd = 0;
     { const gx = Course.height(p[0] - 15, p[2], 2) - Course.height(p[0] + 15, p[2], 2), gz = Course.height(p[0], p[2] - 15, 2) - Course.height(p[0], p[2] + 15, 2), gl = Math.hypot(gx, gz);
       const w = smooth(0.06, 0.15, gl / 30);
-      if (sp > 1.5 && w > 0) { hd = Math.atan2(v[0], -v[2]) - Math.atan2(gx, -gz); hd -= TAU * Math.round(hd / TAU); hd *= w; if (u * hd > 0) uE = u * (TB ? smooth(TB_H1, TB_H0, Math.abs(hd)) : smooth(1.30, 0.80, Math.abs(hd))); } }
+      if (sp > 1.5 && w > 0) { hd = Math.atan2(v[0], -v[2]) - Math.atan2(gx, -gz); hd -= TAU * Math.round(hd / TAU); hd *= w; if (u * hd > 0 && !FREE) uE = u * (TB ? smooth(TB_H1, TB_H0, Math.abs(hd)) : smooth(1.30, 0.80, Math.abs(hd))); } }
     S.hdOff = hd;
 
     // the player leans; the lean is what turns the skis (tucked, the body cannot be thrown over as far, nor the skis pivoted)
@@ -473,7 +476,7 @@ const Game = (() => {
     S.deepU = Math.max(Math.abs(u), (S.deepU || 0) * Math.exp(-dt / 0.5));
     const deepT = FB && Variants.val.fa === 'b' && !S.air ? clamp(-(Input.faT || 0), 0, 1) * smooth(0.15, 0.45, S.deepU) * smooth(3, 7, sp) : 0;
     const deep = S.deep = damp(S.deep || 0, deepT, deepT > (S.deep || 0) ? 8 : 5, dt);
-    const cu = clamp(uE / 0.72 * (1 + 0.15 * deep), -1, 1), gHold = FB && TB && contact ? Math.max(0, sign(cu) * GRAV * ry) : 0;
+    const cu = clamp(uE / 0.72 * (1 + 0.15 * deep), -1, 1), gHold = FB && TB && contact && !FREE ? Math.max(0, sign(cu) * GRAV * ry) : 0;
     // (turning brake b: slow, the steering held right over asks for a turn far tighter than a ski bends to, from a 10.5 m arc at 40 km/h
     // down to 4 m at a crawl, the way a slow skier pivots round a tree. The sidecut below cannot carve that, so the skis are swung and
     // scraped round: a short skidded turn that also scrubs speed)
@@ -529,7 +532,7 @@ const Game = (() => {
     // (the part of the edges' work that only holds the skier against the slope bends no arc, so the sidecut does not limit it)
     const RSC = Variants.val.ride === 'b' && Variants.val.sbrsc === 'b' ? 7.5 : TB_RSC, carveB = FB && TB ? Math.min(gripB, (sp * sp / (RSC * Math.max(0.3, Math.cos(eL))) + gHold) / Math.max(S.bite, 0.5 * GRAV)) : gripB;
     const exB = FB && contact && sp > (TB ? 1 : 3) ? Math.max(0, Math.abs(Math.tan(eL)) * lerp(1.0, 0.8, S.powder) / Math.max(carveB, 0.05) - 1) * (TB ? smooth(1, 3, sp) : smooth(3, 8, sp)) : 0; S.wash = exB;
-    { const w = contact ? BETA_W : 9, bMax = su * hd > 0 ? Math.max(0, PI / 2 - Math.abs(hd)) : 9, bT = contact ? clamp(su * (TB ? TB_SK : 0.62) + sign(eL) * Math.min(0.75, 0.6 * exB) * (1 - Math.abs(su)) + sign(eL) * 0.35 * (S.faKick || 0) * (1 - Math.abs(su)), -bMax, bMax) : 0; S.betaV += (w * w * (bT - S.beta) - 2 * w * S.betaV) * dt; S.beta += S.betaV * dt; }
+    { const w = contact ? BETA_W : 9, bMax = su * hd > 0 && !FREE ? Math.max(0, PI / 2 - Math.abs(hd)) : 9, bT = contact && FREE && G.brake > 0 ? G.brake * G.brakeSide * 1.2 : contact ? clamp(su * (TB ? TB_SK : 0.62) + sign(eL) * Math.min(0.75, 0.6 * exB) * (1 - Math.abs(su)) + sign(eL) * 0.35 * (S.faKick || 0) * (1 - Math.abs(su)), -bMax, bMax) : 0; S.betaV += (w * w * (bT - S.beta) - 2 * w * S.betaV) * dt; S.beta += S.betaV * dt; }
     // ---- moguls (Variants 'mog' b). gF: the rise, along the line of travel just ahead of the boots, of the part of each bump the legs take
     // (the drawn snow less what the body rides): 0 on the smooth line and on a face that falls away. What the legs do costs speed, twice:
     // they fold that far against the load (load x rise), and the face turns the skis up into it, a blow as big as the speed squared times
@@ -578,7 +581,7 @@ const Game = (() => {
       // (feel b: the carve's own push is held to the grip; a skid pushes too, as the tails scrape round, but all of it together no more than
       // half as much again as the grip: the edge of the turn is felt, not a wall at twice the skier's weight)
       const aCb = FB ? clamp(aC, -carveB * S.bite, carveB * S.bite) : aC;
-      const lim = (FB ? gripB * 1.5 : 1.95) * S.bite, aReac = clamp(aCb + aSk * cb * sign(sb) * (sb * hd > 0 ? (TB ? smooth(TB_H1, TB_H0, Math.abs(hd)) : smooth(1.30, 0.80, Math.abs(hd))) : 1), -lim, lim);
+      const lim = (FB ? gripB * 1.5 : 1.95) * S.bite, aReac = clamp(aCb + aSk * cb * sign(sb) * (sb * hd > 0 && !FREE ? (TB ? smooth(TB_H1, TB_H0, Math.abs(hd)) : smooth(1.30, 0.80, Math.abs(hd))) : 1), -lim, lim);
       // the snow's friction. a: one number per kind of snow. b: stickier at a crawl (the skis have not yet warmed a film of water under them:
       // two and a half times at a standstill, as good as gone by 5 m/s), and pressing on the whole load the edges carry, the turn's push as
       // well as the weight; and deep powder ploughed: a drag as deep as the skis ride in it (the same depth the tracks draw, 17_tracks.js,
@@ -595,7 +598,8 @@ const Game = (() => {
         S.pdep = damp(S.pdep || 0, dT, dT > (S.pdep || 0) ? 5 : 1.7, dt);
         plow = PLOW_K * S.pdep * (1 + Math.abs(sb));
       }
-      aLat = aReac; const aDr = (aSk * Math.abs(sb) + (0.05 * Math.abs(aCb) + mu * Nf) * dragFA + plow + aMog) * lowV; aTan -= aDr; S.aDrag = aDr;
+      // (free: the edges also hold the skis against the slope's sideways pull, as far as the snow gives: a traverse stays a traverse)
+      aLat = aReac + (FREE ? clamp(GRAV * ry, -gripB * S.bite, gripB * S.bite) * Math.cos(S.beta) : 0); const aDr = (aSk * Math.abs(sb) + (0.05 * Math.abs(aCb) + mu * Nf) * dragFA + plow + aMog) * lowV; aTan -= aDr; S.aDrag = aDr;
       S.aReac = aReac; S.aSkid = aSk; S.aCarve = aC;
       if (S.crash > 0) { aTan -= 2.5 * lowV; }
       // (it slows, never stops: down any slope worth the name the skier still gathers speed off the run, only less of it. Tried at 1 + 0.008 v^2
@@ -606,7 +610,7 @@ const Game = (() => {
     // the air drags on the whole of the speed, wherever it points (in flight too); a tuck halves it, and the player's own tuck counts for more than the one the body falls into at speed
     const sp3 = Math.hypot(v[0], v[1], v[2]), kd = lerp(0.0036, 0.0021, Math.max(0.55 * S.tuck, S.tuckIn)) * sp3;
     let ax = n[0] * N + rx * aLat + tx * aTan - kd * v[0], ay = -GRAV + n[1] * N + ry * aLat + ty * aTan - kd * v[1], az = n[2] * N + rz * aLat + tz * aTan - kd * v[2];
-    if (contact && sp < 2.5 && !(TB && Math.abs(u) > 0.3)) { const k = 1.6 * (1 - sp / 2.5); ax += fx * k; ay += fy * k; az += fz * k; }     // never stall: a gentle push down the fall line
+    if (contact && !FREESKI && sp < 2.5 && !(TB && Math.abs(u) > 0.3)) { const k = 1.6 * (1 - sp / 2.5); ax += fx * k; ay += fy * k; az += fz * k; }     // never stall: a gentle push down the fall line
     v[0] += ax * dt; v[1] += ay * dt; v[2] += az * dt;
     p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
     // trees: brushing the branches slows a little and shakes snow loose, hitting a trunk throws the skier off line

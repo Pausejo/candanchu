@@ -188,7 +188,7 @@ const Photo = self.Photo = (() => {
   const hand = () => !el.app.classList.contains('desk');
   function fileName() {
     const d = new Date(), z = n => String(n).padStart(2, '0');
-    return 'ColdSmoke_' + (Course.seed || 0) + '_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.png';
+    return 'ColdMountain_' + (Course.seed || 0) + '_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.png';
   }
   function download(b, name) {
     const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; a.rel = 'noopener';
