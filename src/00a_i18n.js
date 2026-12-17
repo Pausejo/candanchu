@@ -153,7 +153,7 @@ const I18N = (() => {
     let t = null; try { t = norm(self.COLD_SMOKE && self.COLD_SMOKE.lang) || (location.protocol === 'file:' ? 'zh' : null); } catch (e) { }
     L.lang = q || s || t || browser(); }
   // (the web page is in English only; the iOS and visionOS players keep both)
-  const ONLY = /*native{*/self.COLD_SMOKE ? null : /*}native*/'en'; if (ONLY) L.lang = ONLY;
+  const ONLY = /*native{*/self.COLD_SMOKE ? null : /*}native*/'en'; if (ONLY) L.lang = ONLY; L.fixed = !!ONLY;
   L.en = () => L.lang === 'en';
   // a string as shown: the English for it in English, itself otherwise (and itself when there is no English for it yet)
   L.t = s => { if (L.lang !== 'en' || s == null) return s; const k = String(s), e = EN[k]; if (e != null) return e; const tk = k.trim(); return EN[tk] != null ? k.replace(tk, EN[tk]) : k; };

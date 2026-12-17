@@ -1,12 +1,26 @@
 // One coordinate system for snow, the skier, the terrain workers and the map.
 const Resort = (() => {
   const C=Course,D=CandanchuData;
+  // The kinds of run: what it is called, its colour on the sheet, and how far its packed snow goes to each side of its line, m (the off-piste routes have none).
+  const KINDS={novice:{name:'Verde',color:'#158756',wide:20.5},easy:{name:'Azul',color:'#086fc2',wide:15.5},intermediate:{name:'Roja',color:'#d13236',wide:12.5},
+    advanced:{name:'Negra',color:'#162531',wide:10.5},freeride:{name:'Fuera de pista',color:'#9d4db7',wide:0}};
   function bytes(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+  // The heights (0.1 m) are kept as what each differs by from its neighbours' guess, left + above - above left: small numbers, a byte each, 0 -1 1 -2 2 as
+  // 0 1 2 3 4 (255: the two bytes after it have it). Put together in the order they are read.
+  function heights(s){
+    const b=bytes(s),w=D.w,a=new Uint16Array(w*D.h);
+    for(let j=0,k=0,at=0;j<D.h;j++)for(let i=0;i<w;i++,k++){
+      let q=b[at++];if(q===255){q=b[at]|b[at+1]<<8;at+=2}
+      a[k]=(i?a[k-1]:0)+(j?a[k-w]:0)-(i&&j?a[k-w-1]:0)+(q>>1^-(q&1));
+    }
+    return a;
+  }
   // The sun of the game keeps to one bearing all day, a little to the left of straight down the z axis. So that the first run goes down toward it, the whole
   // resort is turned a quarter round under it as it is read: what is east on the ground is down the axis (-z), and north lies to the left (-x).
   // (x, z) -> (z, -x): the grids are read off in another order, nothing is resampled. The data file and tools/candanchu-obra.js keep the true bearings.
   function quarter(F){const o=new F.constructor(F.length),W=D.w,H=D.h;for(let j=0;j<W;j++)for(let i=0,k=j*H;i<H;i++,k++)o[k]=F[i*W+W-1-j];return o}
-  const dem=quarter(new Uint16Array(bytes(D.dem).buffer)),edge=quarter(bytes(D.edge)),turn=p=>p.map(([x,z])=>[z,-x]);
+  const dem=quarter(heights(D.dem)),edge=quarter(bytes(D.edge)),turn=p=>p.map(([x,z])=>[z,-x]);
+  D.dem=D.edge=null;          // (megabytes of text nobody reads again)
   for(const q of D.runs)q[2]=turn(q[2]);for(const q of D.lifts)q[2]=turn(q[2]);for(const q of CandanchuObra.houses)q[3]=turn(q[3]);
   [D.x0,D.z0,D.w,D.h]=[D.z0,-(D.x0+5*(D.w-1)),D.h,D.w];
   const {w,h,x0,z0}=D;
@@ -18,7 +32,7 @@ const Resort = (() => {
   const altitude=(x,z)=>sample(dem,x,z)*.1;
   // How far it is to the edge of the packed snow (m, below 0 on it), from the runs' own lines: as wide as the poles beside them stand. The tracks of
   // the drag lifts, the belts and the foot and the top of every lift are packed too; the off-piste routes are not. Kept on the same grid, in 2 cm.
-  const WIDE={novice:20.5,easy:15.5,intermediate:12.5,advanced:10.5},REACH=44,near=new Int16Array(w*h).fill(32767);
+  const REACH=44,near=new Int16Array(w*h).fill(32767);
   function pack(ax,az,bx,bz,half){
     const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1,r=half+REACH;
     const i0=Math.max(0,Math.floor((Math.min(ax,bx)-r-x0)*.2)),i1=Math.min(w-1,Math.ceil((Math.max(ax,bx)+r-x0)*.2)),j0=Math.max(0,Math.floor((Math.min(az,bz)-r-z0)*.2)),j1=Math.min(h-1,Math.ceil((Math.max(az,bz)+r-z0)*.2));
@@ -26,7 +40,7 @@ const Resort = (() => {
       const x=x0+i*5-ax,z=z0+j*5-az,t=clamp((x*dx+z*dz)/L,0,1),d=(Math.hypot(x-dx*t,z-dz*t)-half)*50;if(d<near[k])near[k]=d;
     }
   }
-  for(const [,type,p] of D.runs)if(WIDE[type])for(let i=1;i<p.length;i++)pack(...p[i-1],...p[i],WIDE[type]);
+  for(const [,type,p] of D.runs)if(KINDS[type].wide)for(let i=1;i<p.length;i++)pack(...p[i-1],...p[i],KINDS[type].wide);
   for(const [,type,p] of D.lifts){
     const a=p[0],b=p[p.length-1];pack(...a,...a,13);pack(...b,...b,11);
     if(type!=='chair_lift')for(let i=1;i<p.length;i++)pack(...p[i-1],...p[i],3);
@@ -45,11 +59,11 @@ const Resort = (() => {
     return y;
   };
   const height=(x,z,c)=>altitude(x,z)-2240+(x-z)*1e-5+fresh(x,z,c);
-  const R={altitude,off,height,active:false,x:0,z:-14,yaw:0,spawn:null};
+  const R={kinds:KINDS,altitude,off,height,active:false,x:0,yaw:0};
   const seed=C.setSeed, home=C.mountains[0],native={};
   home.en=home.zh='Candanchú';
   function at(s,out={}){
-    const x=R.spawn!=null?R.spawn:R.x,z=-s,d=off(x,z);
+    const x=R.x,z=-s,d=off(x,z);
     out.cx=x;out.s=s;out.baseY=height(x,z);out.hw=16;out.powder=d<0?.04:lerp(.2,.95,smooth(.5,6,d));
     out.forest=smooth(1950,1660,out.baseY+2240);
     out.dish=out.shoulder=out.gul=out.goff=out.roll=out.mog=out.glade=out.ridge=0;
@@ -70,7 +84,7 @@ const Resort = (() => {
   // lens, which the groomer's ribs follow.
   const groomAt=(x,z,c=1)=>{const r=Math.max(.7,c*.6);return smooth(r,-r,off(x,z))};
   const ways=[];
-  for(const [,type,line] of D.runs)if(WIDE[type]){
+  for(const [,type,line] of D.runs)if(KINDS[type].wide){
     // (a groomer turns in curves: the corners of the line are cut, twice over)
     let p=line;for(let n=0;n<2;n++){const q=[p[0]];for(let i=1;i<p.length;i++){const [a,b]=p[i-1],[c,d]=p[i];q.push([a*.75+c*.25,b*.75+d*.25],[a*.25+c*.75,b*.25+d*.75])}q.push(p[p.length-1]);p=q}
     // (a point that bends the line by less than a foot is left out: fewer, longer stretches)
@@ -93,7 +107,7 @@ const Resort = (() => {
   for(const k of Object.keys(overrides))native[k]=C[k];
   C.reset=C.setSeed=function(n){
     Object.assign(C,native);const result=seed(n);
-    R.active=C.seed===home.seed;R.x=0;R.z=-14;R.yaw=0;
+    R.active=C.seed===home.seed;R.x=0;R.yaw=0;
     if(R.active){Object.assign(C,overrides);C.rich=true}
     return result;
   };

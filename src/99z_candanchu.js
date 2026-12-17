@@ -1,9 +1,8 @@
 // The resort adds no dependencies. Workers only need the terrain and ways.
 if (!Par.W) (() => {
- const R=Resort,D=CandanchuData,G=Game,C=Course,reset=G.reset,update=G.update;
+ const R=Resort,K=R.kinds,D=CandanchuData,G=Game,C=Course,reset=G.reset,update=G.update;
  const {hypot,abs,min,max,atan2,sin,cos}=Math;
- const colors={novice:'#158756',easy:'#086fc2',intermediate:'#d13236',advanced:'#162531',freeride:'#9d4db7'};
- const lifts=D.lifts.map(([name,type,path,id])=>{
+ const lifts=D.lifts.map(([name,type,path])=>{
    const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
    const len=d[d.length-1],base=path[0],top=path[path.length-1];
    function point(t){
@@ -12,7 +11,7 @@ if (!Par.W) (() => {
      const f=(s-d[i-1])/max(.001,d[i]-d[i-1]);
      return path[i].map((x,j)=>lerp(path[i-1][j],x,f));
    }
-   return {name,type,path,id,base,top,len,point};
+   return {name,type,path,base,top,len,point};
  });
  function closest(x,z){
    let lift,dist=Infinity;
@@ -20,21 +19,12 @@ if (!Par.W) (() => {
    return {lift,dist};
  }
  function nearest(x,z){
-   let best=Infinity,run,px,pz;
-   for(const r of D.runs){
-     const path=r[2];
-     for(let i=1;i<path.length;i++){
-       const [a,b]=path[i-1],dx=path[i][0]-a,dz=path[i][1]-b;
-       const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
-       const dist=(x-a-dx*t)**2+(z-b-dz*t)**2;
-       if(dist<best){best=dist;run=r;px=a+dx*t;pz=b+dz*t}
-     }
-   }
-   return {run,d:Math.sqrt(best),x:px,z:pz};
+   const n={q:Infinity};for(const r of D.runs)if(Kit.near(x,z,r[2],n))n.run=r;
+   n.d=Math.sqrt(n.q);return n;
  }
  const trail=(x,z)=>{const n=nearest(x,z);return n.d<25?n.run:null};
  const startPoint=D.runs.find(r=>r[0]==="Rey Juan Carlos")[2][1];
- let ride=null,expanded=false,spawn=null,heading=0,dist=0;
+ let ride=null,expanded=false,spawn=null,dist=0;
  function direction(x,z,v){
    const dx=C.height(x-6,z)-C.height(x+6,z),dz=C.height(x,z-6)-C.height(x,z+6);
    // (skiing, it is the skier's own heading that counts, not the way the slope falls)
@@ -44,8 +34,8 @@ if (!Par.W) (() => {
  G.reset=function(s=14){
    if(!R.active)return reset(s);
    expanded=false;panel.hidden=true;
-   const [x,z]=spawn||(s===14?startPoint:[0,-s]);getOff();dist=0;R.x=x;R.z=z;R.spawn=x;
-   R.yaw=heading=direction(x,z);reset(-z);R.spawn=null;
+   const [x,z]=spawn||(s===14?startPoint:[0,-s]);getOff();dist=0;R.x=x;
+   R.yaw=direction(x,z);reset(-z);
  };
  // Off the lift (its line slows down again and the body is the game's own).
  const getOff=()=>{ride?.seat?.leave();ride=null};
@@ -60,11 +50,8 @@ if (!Par.W) (() => {
    }
    return at?R.free?R.free(...at):at:R.beside?R.beside(...l.top):l.top;
  }
- function relocate(p){
-   expanded=false;getOff();panel.hidden=true;
-   spawn=p;
-   try{App.swap(()=>G.reset())}finally{spawn=null}
- }
+ // The skier set down at p: at once, behind the veil of a change of place, or off a lift and skiing on.
+ const putAt=p=>{spawn=p;try{G.reset()}finally{spawn=null}},relocate=p=>App.swap(()=>putAt(p)),arrive=p=>{putAt(p);G.start();update(0.001)};
  function board(){
    if(!R.active||G.mode!=='run'||App.swapping||expanded||R.flying)return;
    if(ride){relocate(head(ride.lift));return}
@@ -75,20 +62,20 @@ if (!Par.W) (() => {
  function ascend(dt){
    const {lift,seat}=ride;
    if(seat){
-     ride.t=seat.step(dt);R.x=G.s.p[0];R.z=G.s.p[2];
-     if(ride.t>=1){getOff();spawn=head(lift);G.reset();spawn=null;G.start();update(0.001)}
+     ride.t=seat.step(dt);R.x=G.s.p[0];
+     if(ride.t>=1)arrive(head(lift));
      return;
    }
    ride.t=min(1,ride.t+dt/max(6,lift.len/32));
    const [x,z]=lift.point(ride.t),[a,b]=lift.point(min(1,ride.t+.018));
    const y=C.height(x,z),clearance=lift.type==='chair_lift'?10:2.6;
-   R.x=x;R.z=z;
+   R.x=x;
    const s=G.s;s.p[0]=x;s.p[1]=y;s.p[2]=z;s.h=y;s.air=true;
    const dx=a-x,dz=b-z,L=hypot(dx,dz)||1;
    const eye=[x,y+clearance,z],aim=[x+dx/L*24,y+clearance+(C.height(a,b)-y)*18/L-2,z+dz/L*24];
    if(ride.t<1)Render.setCamera(eye,aim,[0,1,0],1.12,0);
    G.root.pos[0]=x;G.root.pos[1]=y-12;G.root.pos[2]=z;
-   if(ride.t>=1){ride=null;spawn=lift.top;G.reset();spawn=null;G.start();update(0.001)}
+   if(ride.t>=1)arrive(lift.top);
  }
  G.update=function(dt){
    if(!R.active)return update(dt);
@@ -96,10 +83,7 @@ if (!Par.W) (() => {
    if(ride&&G.mode==='hold')return;
    if(ride&&G.mode==='run')return ascend(dt);
    const s=G.s,[x,,z]=s.p;
-   R.x=x;R.z=z;
-   const a=direction(x,z,s.v);
-   heading+=atan2(sin(a-heading),cos(a-heading))*min(1,dt*(hypot(s.v[0],s.v[2])>3?4:2));
-   R.yaw=heading;
+   R.x=x;R.yaw+=Kit.turnTo(R.yaw,direction(x,z,s.v))*min(1,dt*(hypot(s.v[0],s.v[2])>3?4:2));
    update(dt);
    if(G.mode==='run'){
      dist+=hypot(s.p[0]-x,s.p[2]-z);G.dist=dist;
@@ -114,11 +98,10 @@ if (!Par.W) (() => {
  #cand-hud button:hover{background:#1b516a}
  #cand-hud .cand-status{position:absolute;left:50%;transform:translateX(-50%);top:3%;display:flex;gap:6px;align-items:center;white-space:nowrap}
  #cand-hud .cand-ride{background:#c94415}
- #cand-hud .cand-panel canvas{cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none}
+ #cand-hud .cand-panel canvas{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0;cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none}
  #cand-hud .cand-tip{position:absolute;pointer-events:none;background:#0b263af0;border-radius:8px;padding:6px 10px;font:600 13px/1.4 system-ui;white-space:nowrap;border-left:5px solid #fff}
  #cand-hud .cand-tip small{display:block;font-weight:400}
  #cand-hud .cand-panel{position:absolute;inset:2.5% 3%;background:#102a3af7;border:1px solid #ffffff50;border-radius:18px;padding:12px 14px 10px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;pointer-events:auto;box-shadow:0 10px 40px #041e3280}
- #cand-hud canvas{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0;position:static}
  #cand-hud small{font:11px system-ui;color:#bad2de}
  #cand-hud .cand-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;color:#d4e5ed} #cand-hud .cand-foot b{font-weight:700;color:#fff} #cand-hud .cand-foot small{width:100%;opacity:.75} #cand-hud .cand-foot a{color:inherit}
  #cand-hud .cand-key{display:inline-flex;align-items:center} #cand-hud .cand-key i{width:16px;height:4px;border-radius:2px;margin:0 6px 0 12px;box-shadow:0 0 0 1px #ffffff55} #cand-hud .cand-key i:first-child{margin-left:0}
@@ -126,7 +109,7 @@ if (!Par.W) (() => {
  </style>
  <div class="cand-status"><button id="cand-map"></button><button class="cand-ride" id="cand-up"></button><button id="cand-fly"></button></div>
  <section class="cand-panel" hidden><canvas width="2520" height="1320"></canvas><button class="cand-x" id="cand-close" aria-label="Cerrar el plano">✕</button>
- <div class="cand-foot"><b id="cand-place"></b><span class="cand-key"><i style="background:#158756"></i>Verde<i style="background:#086fc2"></i>Azul<i style="background:#d13236"></i>Roja<i style="background:#162531"></i>Negra<i style="background:#9d4db7"></i>Fuera de pista<i style="background:#ff6a1f"></i>Red</span><span id="cand-tell"></span>
+ <div class="cand-foot"><b id="cand-place"></b><span class="cand-key">${Object.values(K).map(k=>`<i style="background:${k.color}"></i>${k.name}`).join('')}<i style="background:#ff6a1f"></i>Red</span><span id="cand-tell"></span>
  <small>Relieve MDT05 © IGN de España · CC BY 4.0 · © OpenStreetMap contributors · ODbL · Basado en Cold Smoke, de Huisky · MIT · <a href="https://github.com/Pausejo/candanchu" target="_blank" rel="noopener">código y datos</a> · Simulación para jugar, no para orientarse</small></div><div class="cand-tip" hidden></div></section>`;
  document.getElementById('app').appendChild(host);host.hidden=true;
  const el=id=>host.querySelector('#cand-'+id),panel=host.querySelector('section'),canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -135,7 +118,7 @@ if (!Par.W) (() => {
  const X=p=>1230+p[1]*.32,Y=p=>126-p[0]*.32,ground=(u,v)=>[(126-v)/.32,(u-1230)/.32];
  // The names of the runs, each laid along its own line where it covers least of the others; one that fits nowhere is left to the pointer.
  const W=1680,H=880,FONT='600 15px system-ui';
- let tags=null,over=null;
+ let sheet=null,tags=null,over=null;
  function names(){
    const ink=[],taken=[],out=[];
    const walk=(p,step)=>{const q=[];let left=0;for(let i=1;i<p.length;i++){const a=[X(p[i-1]),Y(p[i-1])],b=[X(p[i]),Y(p[i])],L=hypot(b[0]-a[0],b[1]-a[1]);for(;left<=L;left+=step)q.push([lerp(a[0],b[0],left/(L||1)),lerp(a[1],b[1],left/(L||1))]);left-=L}return q};
@@ -143,6 +126,12 @@ if (!Par.W) (() => {
    for(const r of D.runs)for(const q of walk(r[2],6))ink.push(q);
    for(const l of lifts)for(const q of walk(l.path,9))ink.push(q);
    for(const [n,x,y,s] of PLACES)for(let i=0;i<n.length*s*.56;i+=8)taken.push([x+i,y-s*.35,s*.62]);
+   // (the ink sorted into squares 8 to a side, so that a letter only looks at what is drawn close by)
+   const cells=new Map(),cell=(i,j)=>i*4096+j;for(const k of ink){const c=cell(k[0]>>3,k[1]>>3);if(!cells.has(c))cells.set(c,[]);cells.get(c).push(k)}
+   const covers=(c,s,lim)=>{
+     for(const [x,y] of c)for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const k of cells.get(cell((x>>3)+i,(y>>3)+j))||[])if(abs(k[0]-x)<8&&abs(k[1]-y)<8&&(s+=.5)>=lim)return lim;
+     return s;
+   };
    ctx.font=FONT;
    for(const {r,q} of runs){
      const tw=ctx.measureText(r[0]).width,n=Math.round(tw/3);let best=null;
@@ -150,37 +139,38 @@ if (!Par.W) (() => {
        const a=q[max(0,i-(n>>1))],b=q[min(q.length-1,i+(n>>1))];let t=atan2(b[1]-a[1],b[0]-a[0]);if(abs(t)>Math.PI/2)t-=Math.sign(t)*Math.PI;
        for(const ang of q.length<n*.8?[0,t]:[t])for(const off of [-13,13,-19,19]){
          const cx=q[i][0]-sin(ang)*off,cy=q[i][1]+cos(ang)*off,c=[];for(let k=-tw/2+5;k<=tw/2-4;k+=7)c.push([cx+cos(ang)*k,cy+sin(ang)*k]);
-         if(c.some(([x,y])=>x<14||x>W-14||y<14||y>H-14||taken.some(k=>hypot(k[0]-x,k[1]-y)<k[2]+8)))continue;
-         let s=abs(off)*.12+abs(i/q.length-.5)*2;for(const [x,y] of c)for(const k of ink)if(abs(k[0]-x)<8&&abs(k[1]-y)<8)s+=.5;
-         if(!best||s<best.s)best={s,cx,cy,ang,c};
+         const lim=best?best.s:14,s=covers(c,abs(off)*.12+abs(i/q.length-.5)*2,lim);
+         if(s<lim&&!c.some(([x,y])=>x<14||x>W-14||y<14||y>H-14||taken.some(k=>hypot(k[0]-x,k[1]-y)<k[2]+8)))best={s,cx,cy,ang,c};
        }
      }
-     if(best&&best.s<14){for(const [x,y] of best.c)taken.push([x,y,8]);out.push({r,x:best.cx,y:best.cy,ang:best.ang})}
+     if(best){for(const [x,y] of best.c)taken.push([x,y,8]);out.push({r,x:best.cx,y:best.cy,ang:best.ang})}
    }
    return out;
  }
  const PLACES=[['N ↓',1600,846,20],['TUCA BLANCA',1210,36,17],['TOBAZO',530,160,17],['RINCONADA',1015,500,17],['PISTA GRANDE',750,840,17],['500 m',64,51,17]];
  function map(){
    const w=W,h=H;
-   if(!R.map){
-     const a=ctx.createImageData(w,h);
-     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-       const [x,z]=ground(i,j),y=R.altitude(x,z),k=4*(i+j*w);
-       const shade=clamp((R.altitude(x-6,z+6)-y)*3,-32,23)-(y%50<1.6?18:0);          // (lit from the top left of the sheet)
-       a.data.set([201+shade,221+shade,230+shade,255],k)
+   if(!sheet){
+     const a=ctx.createImageData(w,h),d=a.data,zs=Array.from({length:w},(_,i)=>ground(i,0)[1]);
+     for(let j=0,k=0;j<h;j++){
+       const x=ground(0,j)[0];
+       for(let i=0;i<w;i++,k+=4){
+         const z=zs[i],y=R.altitude(x,z),shade=clamp((R.altitude(x-6,z+6)-y)*3,-32,23)-(y%50<1.6?18:0);          // (lit from the top left of the sheet)
+         d[k]=201+shade;d[k+1]=221+shade;d[k+2]=230+shade;d[k+3]=255;
+       }
      }
-     R.map=document.createElement('canvas');R.map.width=w;R.map.height=h;R.map.getContext('2d').putImageData(a,0,0);
+     sheet=document.createElement('canvas');sheet.width=w;sheet.height=h;sheet.getContext('2d').putImageData(a,0,0);
    }
-   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.drawImage(R.map,0,0);ctx.lineJoin='round';
+   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.drawImage(sheet,0,0);ctx.lineJoin='round';
    function path(p,c,width){
      ctx.beginPath();for(const q of p)ctx.lineTo(X(q),Y(q));
      ctx.lineWidth=width;ctx.strokeStyle=c;ctx.stroke()
    }
    ctx.fillStyle='#6b7c88';for(const [,,,p] of CandanchuObra.houses){ctx.beginPath();for(const q of p)ctx.lineTo(X(q),Y(q));ctx.fill()}
-   for(const [,type,p] of D.runs){path(p,'#fffa',6);path(p,colors[type]||'#36739d',3.3)}
+   for(const [,type,p] of D.runs){path(p,'#fffa',6);path(p,K[type].color,3.3)}
    for(const l of R.nets||[])path(l,'#ff6a1f',2.4);
    if(R.target)path(R.target.run[2],'#ff8a3d',8);
-   if(over){path(over[2],'#fff',10);path(over[2],colors[over[1]]||'#36739d',6)}
+   if(over){path(over[2],'#fff',10);path(over[2],K[over[1]].color,6)}
    for(const l of lifts){
      ctx.setLineDash([6,4]);path(l.path,'#162534',2);ctx.setLineDash([]);
      ctx.fillStyle='#132838';ctx.fillRect(X(l.base)-4,Y(l.base)-4,8,8);
@@ -189,7 +179,7 @@ if (!Par.W) (() => {
    for(const [n,x,y,s] of PLACES){ctx.font='800 '+s+'px system-ui';ctx.strokeText(n,x,y);ctx.fillText(n,x,y)}
    tags=tags||names();ctx.font=FONT;ctx.textAlign='center';ctx.textBaseline='middle';
    for(const {r,x,y,ang} of tags){
-     ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.lineWidth=4.5;ctx.strokeStyle='#ffffffe6';ctx.strokeText(r[0],0,0);ctx.fillStyle=colors[r[1]]||'#36739d';ctx.fillText(r[0],0,0);ctx.restore()
+     ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.lineWidth=4.5;ctx.strokeStyle='#ffffffe6';ctx.strokeText(r[0],0,0);ctx.fillStyle=K[r[1]].color;ctx.fillText(r[0],0,0);ctx.restore()
    }
    ctx.textAlign='left';ctx.textBaseline='alphabetic';
    ctx.fillStyle='#14364d';ctx.fillRect(61,67,160,4);
@@ -199,7 +189,7 @@ if (!Par.W) (() => {
    }
    const hand=UI.hh;
    el('tell').textContent=(hand?'Toca':'Clic')+' para aparecer ahí'+(R.fly?R.target?' · Destino: '+R.target.name+', vuela con '+(hand?'«Volar»':'G'):hand?' · Mantén pulsado para marcar un destino y volar':' · Clic derecho para marcar un destino y volar':'');
-   const [x,,z]=G.s.p;ctx.save();const me=[x,z],way=R.flying?atan2(G.root.fwd[0],-G.root.fwd[2]):heading;
+   const [x,,z]=G.s.p;ctx.save();const me=[x,z],way=R.flying?atan2(G.root.fwd[0],-G.root.fwd[2]):R.yaw;
    ctx.translate(clamp(X(me),15,w-15),clamp(Y(me),15,h-15));ctx.rotate(way+Math.PI*1.5);
    ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(13,13);ctx.lineTo(0,8);ctx.lineTo(-13,13);ctx.closePath();ctx.strokeStyle='white';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#ff530f';ctx.fill();ctx.restore();
    el('place').textContent=(trail(x,z)?.[0]||'Fuera de pista')+' · '+Math.round(R.altitude(x,z))+' m';
@@ -216,7 +206,7 @@ if (!Par.W) (() => {
    if(u<0||v<0||u>W||v>H)return null;
    const [x,z]=ground(u,v);return {x,z,near:nearest(x,z)};
  }
- const DIFF={novice:'Verde',easy:'Azul',intermediate:'Roja',advanced:'Negra',freeride:'Fuera de pista'},tip=host.querySelector('.cand-tip');
+ const tip=host.querySelector('.cand-tip');
  const titled=r=>r[0]||'Pista sin nombre';
  let held=0;
  // A click puts the skier there at once: on the run, if one passes close by.
@@ -237,8 +227,8 @@ if (!Par.W) (() => {
    if(r!==over){over=r;map()}
    tip.hidden=!p;if(!p)return;
    const b=panel.getBoundingClientRect(),q=r?r[2]:null;
-   tip.style.borderColor=r?colors[r[1]]||'#36739d':'#fff';
-   tip.innerHTML=r?'<span></span><small>'+(DIFF[r[1]]||'')+' · '+Math.round(R.altitude(...q[0]))+' → '+Math.round(R.altitude(...q[q.length-1]))+' m</small>':'<span></span><small>Clic para aparecer aquí</small>';
+   tip.style.borderColor=r?K[r[1]].color:'#fff';
+   tip.innerHTML=r?'<span></span><small>'+K[r[1]].name+' · '+Math.round(R.altitude(...q[0]))+' → '+Math.round(R.altitude(...q[q.length-1]))+' m</small>':'<span></span><small>Clic para aparecer aquí</small>';
    tip.firstChild.textContent=r?titled(r):Math.round(R.altitude(p.x,p.z))+' m';
    const right=e.clientX-b.left>b.width*.55;tip.style.left=e.clientX-b.left+(right?-16:16)+'px';tip.style.transform=right?'translateX(-100%)':'';tip.style.top=e.clientY-b.top+12+'px';
  };
@@ -255,12 +245,12 @@ if (!Par.W) (() => {
    }
  },true);
  // What the flight (99zb_candanchu_vuelo.js) needs from here.
- Object.assign(R,{colors,flying:false,target:null,mapOpen:()=>expanded,riding:()=>!!ride,heading:()=>heading,north:[-1,0],
+ Object.assign(R,{flying:false,target:null,mapOpen:()=>expanded,riding:()=>!!ride,north:[-1,0],
    // (for test scripts: to one end of a lift by its name)
    toLift(name,top){const l=lifts.find(q=>q.name===name);relocate(top?head(l):foot(l))},lifts:lifts.map(l=>l.name),
    leaveLift:getOff,
    // Set down on the snow at (x, z) facing `yaw`, without a veil: the same run goes on, so the distance skied so far is kept.
-   place(x,z,yaw){const d=dist;spawn=[x,z];try{G.reset()}finally{spawn=null}dist=d;R.yaw=heading=yaw}});
+   place(x,z,yaw){const d=dist;putAt([x,z]);dist=d;R.yaw=yaw}});
  window.__ski.resort=R;
  // Spatially projected route markers. Check sight lines against the same DEM.
  const signs=document.createElement('canvas'),pen=signs.getContext('2d');
@@ -269,13 +259,12 @@ if (!Par.W) (() => {
  const poles=[];
  for(const [,type,path] of D.runs){
    if(type==='freeride')continue;
-   let next=12;
+   const half=K[type].wide-1.5;let next=12;
    for(let i=1;i<path.length;i++){
      const [a,b]=path[i-1],dx=path[i][0]-a,dz=path[i][1]-b,len=hypot(dx,dz);
-     const half={novice:19,easy:14,intermediate:11,advanced:9}[type]||12;
      for(;next<len;next+=48)for(const side of [-half,half]){
        const x=a+(dx*next+dz*side)/len,z=b+(dz*next-dx*side)/len;
-       if(R.off(x,z)>-7)poles.push([x,C.height(x,z),z,colors[type]]);
+       if(R.off(x,z)>-7)poles.push([x,C.height(x,z),z,K[type].color]);
      }
      next-=len;
    }

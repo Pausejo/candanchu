@@ -12,11 +12,11 @@
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const { hypot, min, max, floor, ceil, sqrt, pow } = Math;
   const N = 64, SIZE = N * TREE_CELL, STEPS = [1, 0.5, 0.25, 0.125, 0.0625], ROWS = 4, KEEP = 1200, FS = 8;
-  const W = Trees.wood = { on: true, plots: new Map(), drawn: 0, trees: 0, work: 0, get far() { return Quality.L.wood || 0; } };
+  const W = Trees.wood = { on: true, plots: new Map(), trees: 0, get far() { return Quality.L.wood || 0; } };
   const D0 = 1000, POW = 1.25, SLACK = 1.18;          // (as many as there are up to D0; the same two numbers in the shader)
   let full = D0;                                    // (how far out they all stand, just now: D0, or less where there would be too many)
   const share = (d, f = full) => d <= f ? 1 : pow(f / d, POW);
-  let gfx = null, pipe = null, ready = false, job = null, list = [], tmp = new Float64Array(16);
+  let gfx = null, pipe = null, job = null, list = []; const tmp = new Float64Array(Trees.NF);
 
   const VS = `fn vert(a: VIn) -> VOut { var v: VOut;
     let cx: f32 = f32(a.vid & 1u); let cy: f32 = f32(a.vid >> 1u);
@@ -66,10 +66,10 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     gfx = App.gfx;
     const p = gfx.pipeline({ name: 'treeFar', lib: [SL.common, SL.hash, SL.fog, SL.shadow, SL.tonemap, TREE_SURF_SSL], buffers: [{ instanced: true, attrs: [['i0', 'vec4f'], ['i1', 'vec4f']] }], topology: 'strip', cull: 'none',
       varyings: { uv: 'vec2f', vw: 'vec4f', alb: 'vec4f', fog: 'vec4f', lt: 'vec4f', sun: 'vec4f' }, uniforms: { off: 'vec4f', r: 'vec4f', q: 'vec4f' }, textures: { tA: '2d', tB: '2d', tShadow: 'shadow', tSky: '2d' }, vs: VS, fs: FRAG });
-    if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(p); else gfx.finishPipeline(p);
-    // (after the snow and before the clouds: what stands behind a hill is thrown out by its depth before it is ever lit)
-    pipe = p; Render.passes.transparent.unshift(draw); ready = true;
+    await Kit.pipes(gfx, p); pipe = p;
   }
+  // (put on the list as the page is read: after the snow and before all else in that pass, so that what stands behind a hill is thrown out by its depth before it is ever lit)
+  Render.passes.transparent.push(draw);
 
   // ---- the plots
   const drop = p => { if (p.buf && gfx.destroyBuffer) gfx.destroyBuffer(p.buf); p.buf = null; };
@@ -105,11 +105,11 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     if (W.plots.size > KEEP) for (const [k, p] of W.plots) { if (p.t < tick - 2 && !(job && job.p === p)) { drop(p); W.plots.delete(k); } if (W.plots.size <= KEEP * 0.8) break; }
   }
   App.onTick.push((dt, drawn) => {
-    if (!App.ready || !W.on || !Trees.isBaked()) return; if (!gfx) { build().catch(e => console.warn('wood', e)); return; } if (!ready || !drawn) return;
+    if (!App.ready || !W.on || !Trees.isBaked()) return; if (!gfx) { build().catch(e => console.warn('wood', e)); return; } if (!pipe || !drawn) return;
     const id = Course.seed + '|' + (Variants.val.tvar || '') + '|' + (Variants.val.rtree || ''); if (id !== seen) { seen = id; W.clear(); cx = 1e9; }
     const c = Render.cam.pos, t0 = performance.now(); if (hypot(c[0] - cx, c[2] - cz) > 40 || cf !== W.far) plan(c[0], c[2]);
     // (while nobody is skiing yet, or behind the veil of a change of place, there is time to spare)
-    if (job || list.length) dig(t0 + (Game.mode === 'title' || App.swapping ? 7 : 2.2)); W.work = performance.now() - t0;
+    if (job || list.length) dig(t0 + (Game.mode === 'title' || App.swapping ? 7 : 2.2));
     for (const p of W.plots.values()) if (p.age < 1) p.age = min(1, p.age + dt / 1.2);
   });
   // is the whole of a plot behind the land? Its corners and its middle are looked at, at the height of the tree tops, along the way there; only a hill
@@ -124,17 +124,17 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   }
   let turn = 0;
   function draw(r) {
-    W.drawn = W.trees = 0; if (!W.on || !ready || !Trees.enabled) return;
+    W.trees = 0; if (!W.on || !pipe || !Trees.enabled) return;
     const c = Render.cam, o = r.origin, tex = { tA: Trees.atlasA, tB: Trees.atlasB, tShadow: r.shadowTex, tSky: Sky.lut }, vary = Variants.val.tvar !== 'a' ? 1 : 0, far = W.far, R = Trees.far, fl = hypot(c.fwd[0], c.fwd[2]) || 1e-3, fx = c.fwd[0] / fl, fz = c.fwd[2] / fl;
     // (the wedge of the map the lens sees; looking steeply down or up it opens, and at the last is the whole circle)
     const th = Math.tan(c.fovY / 2), wide = hypot(th * (r.W / max(1, r.H)), 1) * 1.1, tip = Math.abs(c.fwd[1]) + th * fl, open = tip > 0.92 ? 1e9 : sqrt(wide * wide - 1) / max(0.15, fl - Math.abs(c.fwd[1]) * th) + 0.05, rad = SIZE * 0.71;
-    turn = (turn + 1) & 7; let at = 0; W.hid = 0;
+    turn = (turn + 1) & 7; let at = 0;
     for (const p of order) {
       at++; if (!p.n || !p.buf) continue; const mx = p.x + SIZE / 2 - c.pos[0], mz = p.z + SIZE / 2 - c.pos[2], md = hypot(mx, mz); if (md - rad > far || md + rad < R - 60) continue;
       if (open < 1e8) { const al = mx * fx + mz * fz, sd = Math.abs(mx * fz - mz * fx); if (al < -rad || sd > max(al, 0) * open + rad * 1.5) continue; }
-      if (p.hid == null || (at & 7) === turn) p.hid = md > 500 && hidden(p, c.pos); if (p.hid) { W.hid++; continue; }
+      if (p.hid == null || (at & 7) === turn) p.hid = md > 500 && hidden(p, c.pos); if (p.hid) continue;
       const f = min(1, share(near(p, c.pos[0], c.pos[2])) * SLACK); let lo = 0, hi = p.n; if (f < p.part) while (lo < hi) { const m = lo + hi >> 1; if (p.ranks[m] < f) lo = m + 1; else hi = m; } else lo = p.n; if (!lo) continue;
-      gfx.draw(pipe, { u: { off: [p.x - o[0], -o[1], p.z - o[2], p.age], r: [R, far, p.shade, vary], q: [full, 0, 0, 0] }, tex, vb: [p.buf], count: 4, instances: lo }); W.drawn++; W.trees += lo;
+      gfx.draw(pipe, { u: { off: [p.x - o[0], -o[1], p.z - o[2], p.age], r: [R, far, p.shade, vary], q: [full, 0, 0, 0] }, tex, vb: [p.buf], count: 4, instances: lo }); W.trees += lo;
     }
     const cap = Quality.L.trees || 5e4; full = clamp(full * (1 + clamp(pow(cap / max(W.trees, 1), 0.6) - 1, -0.3, 0.3) * 0.12), 420, D0);
   }

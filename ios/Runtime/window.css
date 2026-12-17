@@ -298,7 +298,6 @@ html, body, #app, #view { background: transparent; }
   #app #title { gap: 12px; padding-top: var(--gt); padding-bottom: var(--gb); }
   #app #title .mark .cn { font-size: 44px; }
   #app #title .mark .rule, #app #title .tag, #app #title .how { display: none; }
-  #app #title .mark .en { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #app #title *, #app #bar { transition: none; }

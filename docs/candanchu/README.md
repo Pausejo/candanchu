@@ -1,21 +1,24 @@
 # Candanchú para Cold Smoke
 
-Esta extensión web añade terreno continuo al inicio de Cold Smoke. Usa una copia limpia de [huiskylabs/cold-smoke, revisión 1922bb2](https://github.com/huiskylabs/cold-smoke/tree/1922bb2eb0f00df6ed637e1859d02686875d6096). No se necesita el parche anterior de pistas individuales.
+Esta versión de [Cold Smoke](https://github.com/huiskylabs/cold-smoke), de Huisky, empieza en Candanchú, con su relieve, sus pistas, sus remontes y sus edificios. Se juega en https://pausejo.github.io/candanchu/.
 
-## Jugar con el lanzador
+## Jugar en local
 
-Abre Candanchu-Abierta.html en Chrome o Edge de escritorio actualizado. Descarga el archivo ZIP de GitHub que enlaza la página. Selecciónalo sin descomprimir. El lanzador comprueba las fuentes, monta la versión web en memoria y abre el juego. Pulsa Intro cuando la portada esté lista. Para volver a jugar tras recargar, selecciona el mismo ZIP. El lanzador se entrega por separado.
-
-## Integrar en una copia del repositorio
-
-Copia los archivos de src con «candanchu» o «resort» en el nombre a la carpeta src del repositorio. Conserva los demás archivos y sus nombres. Desde la raíz de la copia, con Node.js 18 o posterior, ejecuta:
+Con Node.js 18 o posterior, desde la raíz del repositorio:
 
 ```sh
 node build.js
 node tools/serve.js
 ```
 
-Abre http://localhost:8080/ y usa la montaña inicial. El juego incluye otras montañas que siguen usando el generador original. Para quitar la extensión, retira esos archivos y vuelve a compilar. El código de Cold Smoke pertenece a Huisky y se distribuye bajo la licencia MIT del repositorio. Este paquete aporta solo la extensión y sus datos.
+Abre http://localhost:8080/. El juego incluye otras montañas, que siguen usando el generador original. El código de Cold Smoke pertenece a Huisky y se distribuye bajo la licencia MIT del repositorio.
+
+Lo que añade esta versión:
+
+- **Datos:** `src/03x_candanchu.js`, `src/03xb_candanchu_obra.js` y `src/03y_resort.js`.
+- **Lo que comparten sus módulos:** `src/99a_kit.js`.
+- **El bosque lejano:** `src/99a_treesfar.js`.
+- **El resto:** los `src/99z*.js`, más unos pocos enganches en archivos del juego.
 
 ## Esquiar
 

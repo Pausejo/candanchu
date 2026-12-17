@@ -67,7 +67,7 @@ fn snowCourse(wp: vec3f) -> vec4f {
 ${Array.from({ length: SnowLook.N }, (_, i) => `      { let c: vec4f = runSeg(wp.xz, M.ct${i}); if (c.x < b.x) { b = c; own = M.ct${i}; } }`).join('\n')}
       // (where a run goes over into its own next stretch, end to start and nearly straight on, the two are mixed, so that the ribs bend and have no corner.
       // Never with another run: their ribs cross at an angle, and mixed they curl up like the grain of wood. There each keeps its own, as two passes do)
-${Array.from({ length: SnowLook.N }, (_, i) => `      { let q: vec4f = M.ct${i}; let c: vec4f = runSeg(wp.xz, q); let next: f32 = min(1.0, step(length(q.xy - own.zw), 0.05) + step(length(q.zw - own.xy), 0.05) + step(length(q - own), 0.05)); let k: f32 = exp(-1.1 * (c.x - b.x)) * next * step(0.86, dot(c.zw, b.zw)) * step(abs(c.y - b.y), 1.5); sum += vec4f(k, c.y * k, c.zw * k); }`).join('\n')}
+${Array.from({ length: SnowLook.N }, (_, i) => `      { let q: vec4f = M.ct${i}; let next: f32 = min(1.0, step(length(q.xy - own.zw), 0.05) + step(length(q.zw - own.xy), 0.05) + step(length(q - own), 0.05)); if (next > 0.0) { let c: vec4f = runSeg(wp.xz, q); let k: f32 = exp(-1.1 * (c.x - b.x)) * next * step(0.86, dot(c.zw, b.zw)) * step(abs(c.y - b.y), 1.5); sum += vec4f(k, c.y * k, c.zw * k); } }`).join('\n')}
       return vec4f(sum.y / max(sum.x, 1.0e-4), 40.0, sum.zw);
     }
     return vec4f(b.y, 40.0, b.z, b.w);

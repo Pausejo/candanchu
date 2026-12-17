@@ -679,7 +679,7 @@ const UI = (() => {
     el.oSnd.textContent = T(Sound.on ? '声音 开' : '声音 关'); el.oSnd.classList.toggle('on', !!Sound.on); el.oSnd.setAttribute('aria-pressed', Sound.on ? 'true' : 'false');
     const fsOK = !U.hh && fsAvail(), full = !!document.fullscreenElement;
     el.oFs.hidden = !fsOK; el.oFs.classList.toggle('on', full); el.oFs.textContent = T(full ? '退出全屏' : '全屏');
-    if (el.oLang) el.oLang.textContent = EN() ? 'Chinese' : 'English';
+    if (el.oLang) { el.oLang.hidden = I18N.fixed; el.oLang.textContent = EN() ? '中文' : 'English'; }
     if (el.oQ) { const q = T(Quality.label()); if (el.oQ.textContent !== q) el.oQ.textContent = q; el.oQ.classList.toggle('on', Quality.pick !== 'auto'); }
     paintVariants();
   }
