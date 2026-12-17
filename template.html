@@ -47,8 +47,6 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 .mark { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .mark .cn { font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif; font-weight: 500; font-size: clamp(42px, 13vmin, 84px); line-height: 1; letter-spacing: .015em; white-space: nowrap; text-shadow: 0 2px 30px rgba(5, 8, 13, .35); }
 .mark .rule { width: 26px; height: 1px; background: var(--sun); margin: clamp(14px, 4vmin, 22px) 0 clamp(12px, 3.4vmin, 18px); }
-.mark .en { font-family: var(--f-lat); font-weight: 400; font-size: clamp(10px, 2.9vmin, 13px); letter-spacing: .62em; margin-right: -.62em; color: rgba(244, 247, 251, .88); text-shadow: 0 1px 12px rgba(5, 8, 13, .55); }
-#load .mark .en { color: var(--dim); text-shadow: none; }
 
 /* ---- loading */
 #load { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--ink); }
@@ -389,7 +387,6 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 #app.wide #title .mark { align-items: flex-start; text-align: left; }
 #app.wide .mark .cn { font-size: clamp(44px, 13.5vmin, 132px); }
 #app.wide #title .mark .rule { width: clamp(26px, 4vmin, 44px); margin: clamp(12px, 3.6vmin, 34px) 0 clamp(11px, 3.2vmin, 30px); }
-#app.wide #title .mark .en { font-size: clamp(10px, 2.3vmin, 19px); }
 #app.wide #title .tag { margin-top: clamp(13px, 3.6vmin, 34px); font-size: clamp(13px, 2.7vmin, 23px); }
 #app.wide #title .cta { align-items: flex-start; text-align: left; width: auto; }
 #app.wide #go { height: clamp(46px, 9.6vmin, 68px); min-width: clamp(150px, 31vmin, 236px); font-size: clamp(16px, 3.3vmin, 23px); }
@@ -678,7 +675,7 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
         <div class="keys hand-only"><b>左手 左右推</b><span>转弯。屏幕上任意处按住都行，推得越远转得越急</span><b class="fa-only">左手 往上推</b><span class="fa-only">前进：慢的时候撑杖，也能上坡；快的时候压低加速</span><b class="fa-only">左手 往下推</b><span class="fa-only">刹车：板子横过来停住；停住后再按住，往后退</span><b class="fa-only">斜着推</b><span class="fa-only">转弯和前进 / 刹车一起</span><b>倾斜手机</b><span>像方向盘一样左右倾也能转弯，可以和左手一起用</span><b>跳</b><span>按住蓄力，松开起跳</span><b>加速</b><span>按住压低，慢的时候自动撑杖</span><b>机位</b><span>换视角</span><b>两指拖动</b><span>环顾四周</span></div>
         <p class="note desk-only">Shift + 字母 往回切换。</p>
         <p class="note">暂停菜单里点「拍照」：时间全部停住，界面收起，自由移动镜头取景，再按快门存图。</p></section>
-      <section data-sec="opt"><h4>SETTINGS · 设置<kbd>M</kbd><kbd>F</kbd></h4><div class="chips opts"><button type="button" id="o-snd" aria-pressed="true">声音 开</button><button type="button" id="o-fs" aria-pressed="false">全屏</button><button type="button" id="o-q">画质 自动</button></div>
+      <section data-sec="opt"><h4>SETTINGS · 设置<kbd>M</kbd><kbd>F</kbd></h4><div class="chips opts"><button type="button" id="o-snd" aria-pressed="true">声音 开</button><button type="button" id="o-fs" aria-pressed="false">全屏</button><button type="button" id="o-lang" lang="en">English</button><button type="button" id="o-q">画质 自动</button></div>
         <p class="note">画面和声音全部由代码实时生成，戴上耳机更好。</p><div class="gap"></div><h4>GEAR · 滑具</h4><div class="chips" id="sw-gear"><button type="button" data-gear="a">双板</button><button type="button" data-gear="b">单板</button></div></section>
       <section class="dev-only" data-sec="vers"><div class="vhead"><h4>VERSIONS · 版本对比<kbd>`</kbd></h4><span class="note">给验收用，不是游戏的一部分 · 小圆点是推荐的版本</span><button type="button" class="pill vreset" id="sw-vreset" data-vreset="1">恢复推荐</button></div>
         <div class="vgrid" id="sw-vrows"></div></section>

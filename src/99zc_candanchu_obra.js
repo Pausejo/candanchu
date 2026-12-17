@@ -2,9 +2,9 @@
 // Where each thing stands and the plan of each building are the real ones (OpenStreetMap); its looks are worked out here in code.
 // Only over the resort, and not in the iOS and visionOS players (as the flight, 99zb_candanchu_vuelo.js).
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
-  const R = Resort, D = CandanchuData, O = CandanchuObra, G = Game, C = Course;
+  const R = Resort, D = CandanchuData, O = CandanchuObra, G = Game;
   const { hypot, abs, min, max, atan2, sin, cos, PI, floor, ceil, round } = Math;
-  const ground = (x, z) => R.height(x, z), rgb = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+  const ground = (x, z) => R.height(x, z), rgb = Kit.lin;
   const { add, sub, mul, mad, norm, cross, len } = v3, UP = [0, 1, 0];
   // what a surface is, as the shader knows it
   const PLAIN = 0, WALL = 1, SNOW = 2, WOOD = 3, GLASS = 4, BELT = 5;
@@ -14,8 +14,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   // a chairlift's rope is kept well over the snow, a drag lift's just over a skier's head; both hang a little between one pylon and the next
   const KIND = { chair_lift: { gauge: 5.0, over: 9, least: 6.2, sag: 0.016, end: 4.4, v: 2.4 }, drag_lift: { gauge: 2.4, over: 5.8, least: 4.3, sag: 0.010, end: 3.7, v: 2.8 } };
   KIND.platter = KIND.drag_lift;
-  const lines = D.lifts.map(([name, type, path], at) => {
-    const [seats, cap, on] = O.lifts[at], k = KIND[type]; if (!k) return { at, name, type, path, belt: true };
+  const lines = D.lifts.map(([, type, path], at) => {
+    const [seats, cap, on] = O.lifts[at], k = KIND[type]; if (!k) return { path, belt: true };
     const n = path.length, h = path.map(p => ground(p[0], p[1])), y = h.map((v, i) => v + (i && i < n - 1 ? k.over : k.end));
     const dirs = path.map((p, i) => { const a = path[max(0, i - 1)], b = path[min(n - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
     for (let pass = 0; pass < 60; pass++) {
@@ -37,7 +37,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     const loop = [...up, ...bend(n - 1, 1), ...down.reverse(), ...bend(0, -1)]; loop.push(loop[0]);
     const S = [0]; for (let i = 1; i < loop.length; i++) S.push(S[i - 1] + len(sub(loop[i], loop[i - 1])));
     const total = S[S.length - 1], gap = total / max(2, round(total / (seats * 3600 / cap * k.v)));      // (as far apart as the people it carries an hour ask for)
-    return { at, name, type, path, k, seats, on, y, h, dirs, loop, S, total, gap, upLen: S[up.length - 1], phase: at * 3.7 % gap, v: k.v, chair: type === 'chair_lift' };
+    return { path, k, seats, on, y, h, dirs, loop, S, total, gap, upLen: S[up.length - 1], phase: at * 3.7 % gap, v: k.v, chair: type === 'chair_lift' };
   });
   // a point of the loop, s metres along it: [x, y, z, which way it goes (x, z)]. `hint`: the stretch to start looking from
   function along(l, s, hint) {
@@ -73,18 +73,17 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   R.free = (x, z, room = 3) => { for (let i = 0; i < 12; i++) { const q = nearest(x, z); if (!q || q.d >= room) break; x += q.nx * (room - q.d + 0.1); z += q.nz * (room - q.d + 0.1); } return [x, z]; };
 
   // ---------------------------------------------------------------- shapes
-  let V, I, parts;             // the vertices (13 numbers each: place, normal, uv + what it is + a number of its own, colour), and where each thing's triangles are
+  let V, I, parts, small;      // the vertices (13 numbers each: place, normal, uv + what it is + a number of its own, colour), and where each thing's triangles are
   const vert = (p, n, u, v, mat, seed, c) => V.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, mat, seed, c[0], c[1], c[2]);
   function face(q, mat, col, uv, seed = 0) {          // a flat face of three or four corners
     const o = V.length / 13, n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0]))); q.forEach((p, i) => vert(p, n, uv ? uv[i][0] : 0, uv ? uv[i][1] : 0, mat, seed, col));
     I.push(o, o + 1, o + 2); if (q.length > 3) I.push(o, o + 2, o + 3);
   }
-  function box(c, X, Y, Z, mat, col, skip) {          // X, Y, Z: from its middle to its sides
+  function box(c, X, Y, Z, mat, col) {          // X, Y, Z: from its middle to its sides
     const k = (a, b, d) => [0, 1, 2].map(i => c[i] + X[i] * a + Y[i] * b + Z[i] * d);
-    const w = 2 * len(X), h = 2 * len(Y), t = 2 * len(Z), q = (a, b, u, v) => [[0, 0], [u, 0], [u, v], [0, v]];
-    face([k(-1, -1, 1), k(1, -1, 1), k(1, 1, 1), k(-1, 1, 1)], mat, col, q(0, 0, w, h)); face([k(1, -1, -1), k(-1, -1, -1), k(-1, 1, -1), k(1, 1, -1)], mat, col, q(0, 0, w, h));
-    face([k(1, -1, 1), k(1, -1, -1), k(1, 1, -1), k(1, 1, 1)], mat, col, q(0, 0, t, h)); face([k(-1, -1, -1), k(-1, -1, 1), k(-1, 1, 1), k(-1, 1, -1)], mat, col, q(0, 0, t, h));
-    face([k(-1, 1, 1), k(1, 1, 1), k(1, 1, -1), k(-1, 1, -1)], mat, col); if (!skip) face([k(-1, -1, -1), k(1, -1, -1), k(1, -1, 1), k(-1, -1, 1)], mat, col);
+    face([k(-1, -1, 1), k(1, -1, 1), k(1, 1, 1), k(-1, 1, 1)], mat, col); face([k(1, -1, -1), k(-1, -1, -1), k(-1, 1, -1), k(1, 1, -1)], mat, col);
+    face([k(1, -1, 1), k(1, -1, -1), k(1, 1, -1), k(1, 1, 1)], mat, col); face([k(-1, -1, -1), k(-1, -1, 1), k(-1, 1, 1), k(-1, 1, -1)], mat, col);
+    face([k(-1, 1, 1), k(1, 1, 1), k(1, 1, -1), k(-1, 1, -1)], mat, col); face([k(-1, -1, -1), k(1, -1, -1), k(1, -1, 1), k(-1, -1, 1)], mat, col);
   }
   function tube(a, b, ra, rb, n, col, cap) {
     const d = norm(sub(b, a)), x = norm(cross(d, abs(d[1]) > 0.9 ? [1, 0, 0] : UP)), y = cross(d, x), o = V.length / 13;
@@ -159,8 +158,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
       box(P(top), mul(side, g + 0.35), [0, ch ? 0.16 : 0.08, 0], [dx * (ch ? 0.15 : 0.07), 0, dz * (ch ? 0.15 : 0.07)], PLAIN, STEEL);
       for (const s of [-1, 1]) box([x + side[0] * g * s, y - 0.2, z + side[2] * g * s], mul(side, 0.05), [0, 0.09, 0], mul(f, ch ? 1.35 : 0.5), PLAIN, DARK);
     });
-    // what is only seen from close by
-    part(x, (h + y) / 2, z, (y - h) / 2 + 4, 260, () => {
+    // what is only seen from close by. (made after all the rest: the pylons' far parts then lie one after the other, and go in a single call)
+    small.push(() => part(x, (h + y) / 2, z, (y - h) / 2 + 4, 260, () => {
       box(P(h), mul(side, ch ? 0.75 : 0.4), [0, 0.28, 0], [dx * (ch ? 0.75 : 0.4), 0, dz * (ch ? 0.75 : 0.4)], PLAIN, CONC);
       for (const s of [-1, 1]) {
         const c = [x + side[0] * g * s, y - 0.13, z + side[2] * g * s]; wheels(c, f, side, ch ? 6 : 2, ch ? 0.17 : 0.13, ch ? 0.44 : 0.5);
@@ -173,7 +172,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
         // its number, on a plate that faces down the line
         box([x - dx * 0.40, h + 3.1, z - dz * 0.40], mul(side, 0.3), [0, 0.22, 0], [dx * 0.02, 0, dz * 0.02], PLAIN, PAINT[l.seats]);
       }
-    });
+    }));
   }
   function station(l, i) {
     const [x, z] = l.path[i], s = i ? 1 : -1, dx = l.dirs[i][0] * s, dz = l.dirs[i][1] * s, h = l.h[i], y = l.y[i], g = l.k.gauge / 2, side = [-dz, 0, dx], f = [dx, 0, dz], P = (a, k, b) => [x + dx * a + side[0] * b, k, z + dz * a + side[2] * b];      // (f: away from the line)
@@ -215,7 +214,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   function platter() { box([0, -0.02, 0], [0.04, 0, 0], [0, 0.07, 0], [0, 0, 0.12], PLAIN, DARK); tube([0, -0.05, 0], [0, -0.5, 0], 0.045, 0.045, 7, DARK); tube([0, -0.5, 0], [0, -2.82, 0], 0.014, 0.014, 5, STEEL); tube([0, -2.82, 0], [0, -2.88, 0], 0.15, 0.15, 12, DARK, true); tube([0, -2.83, 0], [0, -2.82, 0], 0.15, 0.15, 12, DARK, true); }
 
   // ---------------------------------------------------------------- shaders
-  const ATT = { attrs: [['pos', 'vec3f'], ['nrm', 'vec3f'], ['uv', 'vec4f'], ['col', 'vec3f']] }, INST = { instanced: true, attrs: [['i0', 'vec4f'], ['i1', 'vec4f']] };
+  const { ATT } = Kit, INST = { instanced: true, attrs: [['i0', 'vec4f'], ['i1', 'vec4f']] };
   const HANG_SSL = `
   struct HangV { wp: vec3f, n: vec3f, }
   // i0: where the grip is and which way it goes; i1: how far it trails back, how long it is drawn out, how far it swings to the side
@@ -266,22 +265,23 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   // ---------------------------------------------------------------- made once, when the resort is first shown
   let gfx, ready = false, vb, ib, hvb, hib, rvb, rib, ropeN, inst, pipe, pipeSh, pipeHang, pipeHangSh, pipeRope;
-  const MAX = 400, IN = new Float32Array(MAX * 8), count = [0, 0, 0, 0];
+  const MAX = 400, IN = new Float32Array(MAX * 8), count = [0, 0, 0, 0], cast = [0, 0, 0, 0];          // (count: how many of each kind are out; cast: how many of them, the first in the buffer, the sun's map has room for)
   async function build() {
-    gfx = App.gfx; V = []; I = []; parts = [];
+    gfx = App.gfx; V = []; I = []; parts = []; small = [];
     O.houses.forEach(house); for (const l of lines) if (l.belt) belt(l); else l.path.forEach((_, i) => i === 0 || i === l.path.length - 1 ? station(l, i) : l.on[i] === '1' && pylon(l, i));
-    vb = gfx.buffer(new Float32Array(V), 'vertex'); ib = gfx.buffer(new Uint32Array(I), 'index'); R.built = { tris: I.length / 3, parts: parts.length };
+    for (const f of small) f(); small = null;
+    vb = gfx.buffer(new Float32Array(V), 'vertex'); ib = gfx.buffer(new Uint32Array(I), 'index');
     V = []; I = []; for (const make of [() => chair(2), () => chair(3), () => chair(4), platter]) { const a = I.length; make(); carriers.push({ a, n: I.length - a }); }
     hvb = gfx.buffer(new Float32Array(V), 'vertex'); hib = gfx.buffer(new Uint32Array(I), 'index'); V = I = null;
     const W = [], J = []; for (const l of lines) if (!l.belt) for (let i = 1; i < l.loop.length; i++) { const a = l.loop[i - 1], b = l.loop[i], d = norm(sub(b, a)), o = W.length / 7; for (const [p, e] of [[a, -1], [a, 1], [b, -1], [b, 1]]) W.push(...p, ...d, e); J.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
     rvb = gfx.buffer(new Float32Array(W), 'vertex'); rib = gfx.buffer(new Uint32Array(J), 'index'); ropeN = J.length; inst = count.map(() => gfx.buffer(IN, 'vertex', true));
-    const lib = [SL.common, SL.hash, SL.fog, SL.shadow, SL.tonemap, GATE_SSL], vary = { wp: 'vec3f', nrm: 'vec3f', uv: 'vec4f', col: 'vec3f' }, textures = { tShadow: 'shadow', tSky: '2d' }, uniforms = { off: 'vec4f' };
-    const still = `let wp: vec3f = a.pos + M.off.xyz; let n: vec3f = a.nrm; `, hung = `let h: HangV = hangVertex(a.pos, a.nrm, a.i0, a.i1); let wp: vec3f = h.wp; let n: vec3f = h.n; `, dark = { colorFormat: null, cull: 'none', depthBias: 2, depthBiasSlope: 2.5, varyings: {}, uniforms, textures: {}, fs: null }, sun = `v.clip = U.shadowVP * vec4f(wp, 1.0); return v; }`, head = 'fn vert(a: VIn) -> VOut { var v: VOut; ';
-    pipe = gfx.pipeline({ name: 'candObra', lib, cull: 'none', buffers: [ATT], varyings: vary, uniforms, textures, vs: head + still + OUT, fs: FS });
-    pipeHang = gfx.pipeline({ name: 'candSilla', lib: [...lib, HANG_SSL], cull: 'none', buffers: [ATT, INST], varyings: vary, uniforms, textures, vs: head + hung + OUT, fs: FS });
-    pipeSh = gfx.pipeline(Object.assign({ name: 'candObraSombra', lib: [SL.common], buffers: [ATT], vs: head + still + sun }, dark)); pipeHangSh = gfx.pipeline(Object.assign({ name: 'candSillaSombra', lib: [SL.common, HANG_SSL], buffers: [ATT, INST], vs: head + hung + sun }, dark));
+    const lib = [SL.common, SL.hash, SL.fog, SL.shadow, SL.tonemap, GATE_SSL], textures = { tShadow: 'shadow', tSky: '2d' }, uniforms = { off: 'vec4f' };
+    const still = `let wp: vec3f = a.pos + M.off.xyz; let n: vec3f = a.nrm; `, hung = `let h: HangV = hangVertex(a.pos, a.nrm, a.i0, a.i1); let wp: vec3f = h.wp; let n: vec3f = h.n; `, head = 'fn vert(a: VIn) -> VOut { var v: VOut; ';
+    pipe = gfx.pipeline({ name: 'candObra', lib, cull: 'none', buffers: [ATT], varyings: Kit.VARY, uniforms, textures, vs: head + still + OUT, fs: FS });
+    pipeHang = gfx.pipeline({ name: 'candSilla', lib: [...lib, HANG_SSL], cull: 'none', buffers: [ATT, INST], varyings: Kit.VARY, uniforms, textures, vs: head + hung + OUT, fs: FS });
+    pipeSh = gfx.pipeline(Kit.shadow('candObraSombra', still, uniforms)); pipeHangSh = gfx.pipeline(Kit.shadow('candSillaSombra', hung, uniforms, [ATT, INST], [HANG_SSL]));
     pipeRope = gfx.pipeline({ name: 'candCable', lib: [SL.common, SL.hash, SL.fog], cull: 'none', blend: 'premul', depthWrite: false, depthFunc: 'lequal', buffers: [{ attrs: [['c', 'vec3f'], ['s', 'vec4f']] }], varyings: { wp: 'vec3f', k: 'vec4f' }, uniforms, textures: { tSky: '2d' }, vs: ROPE_VS, fs: ROPE_FS });
-    for (const p of [pipe, pipeHang, pipeSh, pipeHangSh, pipeRope]) if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(p); else gfx.finishPipeline(p);
+    await Kit.pipes(gfx, pipe, pipeHang, pipeSh, pipeHangSh, pipeRope);
     Render.passes.opaque.push(r => draw(r, false)); Render.passes.shadow.push(r => draw(r, true)); Render.passes.transparent.push(r => { if (R.active) gfx.draw(pipeRope, { u: { off: offset(r) }, tex: { tSky: Sky.lut }, vb: [rvb], ib: rib, count: ropeN }); });
     ready = true;
   }
@@ -296,29 +296,33 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
       if (on && n && a + n === p.a) n += p.n; else { flush(); if (on) { a = p.a; n = p.n; } }
     }
     flush();
-    carriers.forEach((k, i) => { if (count[i]) gfx.draw(shadow ? pipeHangSh : pipeHang, { u, tex, vb: [hvb, inst[i]], ib: hib, first: k.a, count: k.n, instances: count[i] }); });
+    carriers.forEach((k, i) => { const many = (shadow ? cast : count)[i]; if (many) gfx.draw(shadow ? pipeHangSh : pipeHang, { u, tex, vb: [hvb, inst[i]], ib: hib, first: k.a, count: k.n, instances: many }); });
   }
 
   // ---------------------------------------------------------------- the lines running, and a ride on one of them
   let ride = null;             // { l: the line, s: where along its loop the carrier is }
   function run(dt) {
-    const o = Render.origin, c = Render.cam.pos;
+    const o = Render.origin, c = Render.cam.pos, w = Render.cam.fwd, m = Render.shadowVP;
     for (const l of lines) if (!l.belt) l.phase = (l.phase + (ride && ride.l === l ? ride.v : l.v) * dt) % l.gap;
     for (let k = 0; k < 4; k++) {
-      let n = 0;
+      let n = 0; cast[k] = 0;
       for (const l of lines) if (!l.belt && KINDS[l.seats] === k) {
         const far = l.chair ? 1300 : 600; let hint = 1;
         for (let s = l.phase; s < l.total && n < MAX; s += l.gap) {
           const q = along(l, s, hint); hint = q.i; if (abs(q.p[0] - c[0]) > far || abs(q.p[2] - c[2]) > far) continue;
+          // (in the box round the skier that the sun's map covers it casts a shadow; out of it, and behind the lens, it is not wanted at all)
+          const x = q.p[0] - o[0], y = q.p[1] - o[1], z = q.p[2] - o[2], lit = abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < 1.1 && abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < 1.1;
+          if (!lit && (q.p[0] - c[0]) * w[0] + (q.p[1] - c[1]) * w[1] + (q.p[2] - c[2]) * w[2] < -6) continue;
+          let at = n; if (lit) { at = cast[k]++; IN.copyWithin(n * 8, at * 8, at * 8 + 8); }
           let tilt = 0, stretch = 1; const mine = ride && ride.l === l && abs(s - ride.s) < 0.5;
           if (mine && !l.chair) { tilt = ride.tilt; stretch = ride.stretch; }
-          IN.set([q.p[0] - o[0], q.p[1] - o[1], q.p[2] - o[2], atan2(q.dx, -q.dz), tilt, stretch, mine ? 0 : sin(App.t * 0.9 + s * 1.7) * (l.chair ? 0.035 : 0.06), 0], n * 8); n++;
+          IN.set([x, y, z, atan2(q.dx, -q.dz), tilt, stretch, mine ? 0 : sin(App.t * 0.9 + s * 1.7) * (l.chair ? 0.035 : 0.06), 0], at * 8); n++;
         }
       }
       count[k] = n; if (n) gfx.updateBuffer(inst[k], 0, IN.subarray(0, n * 8));
     }
   }
-  App.onTick.push(dt => { if (App.ready && !gfx && R.active) build().catch(e => console.warn('obra', e)); if (ready && R.active) run(App.swapping || R.mapOpen() ? 0 : dt); });
+  App.onTick.push(dt => { if (App.gfx && !gfx && R.active) build().catch(e => console.warn('obra', e)); if (ready && R.active) run(App.swapping || R.mapOpen() ? 0 : dt); });
 
   // the roomiest place ten metres or so from (x, z): nothing in the skier's way there, nor between skier and lens
   R.beside = (x, z) => {
@@ -327,11 +331,10 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     return R.free(best[0], best[1]);
   };
   // a ride on lift number `at`: step(dt) moves skier and lens and gives how far up it is, 0 to 1
-  const P = {}, pose = (k, v, dt) => G.pose[k] = P[k] = damp(P[k] || 0, v, 5, dt);
   R.board = function (at) {
-    const l = lines[at], keep = JSON.parse(JSON.stringify(G.pose)), c = Render.cam, from = { p: c.pos.slice(), f: c.fwd.slice(), fov: c.fovY }; let t = 0, done = 0, look = null; if (!ready) return null;
+    const l = lines[at], c = Render.cam, from = { p: c.pos.slice(), f: c.fwd.slice(), fov: c.fovY }; let t = 0, done = 0, look = null; if (!ready) return null;
     const A = l.path[0], B = l.path[l.path.length - 1], L = l.belt ? hypot(B[0] - A[0], B[1] - A[1]) : l.upLen, s0 = l.belt ? 0.5 : l.phase + (l.phase < 3 ? l.gap : 0), end = L - (l.belt ? 1 : 4), top = l.belt ? 5 : clamp(L / 30, 10, 40);
-    ride = l.belt ? null : { l, s: s0, v: 0, tilt: 0.6, stretch: 1 }; for (const k in G.pose) if (typeof G.pose[k] === 'number') G.pose[k] = P[k] = 0; let s = s0, v = l.v || 1;
+    ride = l.belt ? null : { l, s: s0, v: 0, tilt: 0.6, stretch: 1 }; const body = Kit.borrow(), pose = (k, v, dt) => body.ease(k, v, 5, dt); let s = s0, v = l.v || 1;
     return {
       // (the whole line runs faster while it carries the skier, and slows for the top: the chairs keep their distance)
       step(dt) {
@@ -346,14 +349,14 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
         }
         for (let i = 0; i < 3; i++) { root.pos[i] = p[i]; root.fwd[i] = f[i]; root.nrm[i] = n[i]; }
         pose('crouch', l.chair ? 1 : 0.12, dt); pose('fore', l.chair ? -1 : -0.2, dt); pose('stance', 0.26, dt); pose('air', 0, dt);
-        const S = G.s; S.p[0] = p[0]; S.p[1] = p[1]; S.p[2] = p[2]; S.h = ground(p[0], p[2]); S.e = p[1] - S.h; S.air = true; S.contact = false; S.airT = 0; S.v.fill(0); S.speed = 0;
+        Kit.hang(p, p[1] - ground(p[0], p[2]));
         // the lens rides along behind, on the side away from the pylons
         const gr = l.belt ? 0 : q.rise, tilt = Math.atan(gr) * 0.75 - 0.16, fw = [d[0] * cos(tilt), sin(tilt), d[2] * cos(tilt)]; look = look ? norm(v3.lerp(look, fw, 1 - Math.exp(-2.5 * dt))) : fw;
         const e = add(mad(mad(p, look, -dist), sd, aside), [0, lift, 0]); e[1] = max(e[1], ground(e[0], e[2]) + 1.3);
-        const k = smooth(0, 0.9, t), pos = v3.lerp(from.p, e, k), dir = norm(v3.lerp(from.f, norm(mad(look, sd, -0.16)), k)); Render.setCamera(pos, add(pos, dir), UP, lerp(from.fov, 1.12, k), 0);
+        const k = smooth(0, 0.9, t), pos = v3.lerp(from.p, e, k), dir = norm(v3.lerp(from.f, norm(mad(look, sd, -0.16)), k)); Kit.look(pos, dir, lerp(from.fov, 1.12, k));
         return done;
       },
-      leave() { ride = null; Object.assign(G.pose, keep); },
+      leave() { ride = null; body.back(); },
     };
   };
 

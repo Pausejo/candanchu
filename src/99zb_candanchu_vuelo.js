@@ -3,7 +3,7 @@
 // Only over the resort, and not in the iOS and visionOS players (their graphics need these shaders written apart).
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const R = Resort, D = CandanchuData, G = Game, C = Course;
-  const { hypot, abs, min, max, atan2, sin, cos, exp, pow, PI } = Math;
+  const { hypot, abs, min, max, atan2, sin, cos, exp, pow, PI } = Math, { turnTo } = Kit;
   const TOP = 360;             // every flight starts at 2600 m, above the highest run, so any run is within reach from any other
   // the scene before the fall, in seconds: the skier is changed for the one in the aeroplane (the lens is far above by then and looking away), the
   // lens has come alongside, the skier stands up, steps out onto the wing, jumps
@@ -20,7 +20,6 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const LOW = { out: [18, 28, 32], down: [18, 26, 55] };
   // the runs' own box and a margin: past it the flight comes round by itself
   const BOX = (() => { let a = [1e9, -1e9, 1e9, -1e9]; for (const r of D.runs) for (const [x, z] of r[2]) a = [min(a[0], x), max(a[1], x), min(a[2], z), max(a[3], z)]; return [a[0] - 450, a[1] + 450, a[2] - 450, a[3] + 450]; })();
-  const turnTo = (a, b) => atan2(sin(b - a), cos(b - a));
   const pick = (v, f) => f > 0 ? lerp(v[1], v[2], f) : lerp(v[1], v[0], -f);
 
   let F = null;                // the flight, while there is one
@@ -30,22 +29,21 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   // ---------------------------------------------------------------- the flight
   function launch() {
-    if (!R.active || G.mode !== 'run' || App.swapping || UI.open || F || !R.plane) return;
+    if (!R.active || G.mode !== 'run' || App.swapping || UI.open || F) return;
     const s = G.s, c = Render.cam; R.leaveLift(); G.timeScale = 1;
     const p = s.p.slice(); p[1] = max(p[1], C.height(p[0], p[2])); F = { p };
-    const yaw = R.target ? bearing() : R.heading(), dx = sin(yaw), dz = -cos(yaw), far = R.target ? min(AHEAD, away(R.target) * 0.4) : AHEAD;
+    const yaw = R.target ? bearing() : R.yaw, dx = sin(yaw), dz = -cos(yaw), far = R.target ? min(AHEAD, away(R.target) * 0.4) : AHEAD;
     // (over the highest run, so that any other is within reach, and clear of whatever stands under the aeroplane's way)
     let top = max(TOP, p[1] + 200); for (let d = -260; d <= 400; d += 20) top = max(top, C.height(p[0] + dx * d, p[2] + dz * d) + 140);
-    F = { ph: 'leave', t: 0, T: 0, p, yaw, turn: 0, bank: 0, tilt: 0, vh: SPEED, vy: 0, side: 0, clear: 0, from: [p[0] + dx * far, top, p[2] + dz * far],
-      eye: { p: c.pos.slice(), yaw: atan2(c.fwd[0], -c.fwd[2]), pit: Math.asin(clamp(c.fwd[1], -1, 1)), fov: c.fovY } };
+    const [eyeYaw, eyePit] = Kit.angles(c.fwd); F = { ph: 'leave', T: 0, p, yaw, turn: 0, bank: 0, tilt: 0, vh: SPEED, vy: 0, side: 0, clear: 0, from: [p[0] + dx * far, top, p[2] + dz * far],
+      eye: { p: c.pos.slice(), yaw: eyeYaw, pit: eyePit, fov: c.fovY } };
     R.flying = R.cine = true; land = null; jumpWas = !!Input.btn.jump; R.plane.start(); fly();
   }
   // the skier on the snow is left there, and is the one in the aeroplane from here on
   function board() {
     const s = G.s, run = UI.sp && UI.sp.run;
     // what the flight must leave as it found it: the figures of the run are for what was skied
-    F.keep = { pose: JSON.parse(JSON.stringify(G.pose)), run: run ? Object.assign({}, run) : null, drop: G.y0 - s.p[1], top: G.topSpeed, runT: G.runT }; F.left = s.p.slice(); F.ph = 'plane';
-    for (const k in G.pose) if (typeof G.pose[k] === 'number') G.pose[k] = 0; for (const k in P) P[k] = 0; G.pose.crouch = P.crouch = 0.9;
+    F.keep = { run: run ? Object.assign({}, run) : null, drop: G.y0 - s.p[1], top: G.topSpeed, runT: G.runT }; F.left = s.p.slice(); F.ph = 'plane'; F.body = Kit.borrow({ crouch: 0.9 });
   }
   // the button that opens the wing: before the jump it is for not waiting
   function wing() {
@@ -68,26 +66,22 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
       const up = smooth(STAND, STAND + 0.5, T), over = smooth(STEP, STEP + 0.55, T), dip = smooth(STEP + 0.5, JUMP - 0.12, T), hop = sin(PI * clamp((T - STEP) / 0.55, 0, 1));
       const at = A.at(1.28 * over, lerp(lerp(-0.30, A.deck, up), -0.02, over) + 0.22 * hop, lerp(-0.74, -0.05, over)), r = G.root, lean = 0.10 + 0.22 * dip, ct = cos(lean), st = sin(lean);
       for (let i = 0; i < 3; i++) { F.p[i] = r.pos[i] = at[i]; r.nrm[i] = A.Y[i] * ct + A.Z[i] * st; r.fwd[i] = A.Z[i] * ct - A.Y[i] * st; }
-      ease('crouch', T < STAND ? 0.95 : over < 0.9 ? 0.42 - 0.2 * hop : 0.30 + 0.62 * dip, 9, dt); ease('air', 0.25 * hop, 8, dt); ease('stance', 0.30, 6, dt); ease('fore', 0.25 * dip, 6, dt); ease('headYaw', T > STAND && T < STEP ? 0.7 : 0.15, 5, dt);
+      const { ease } = F.body; ease('crouch', T < STAND ? 0.95 : over < 0.9 ? 0.42 - 0.2 * hop : 0.30 + 0.62 * dip, 9, dt); ease('air', 0.25 * hop, 8, dt); ease('stance', 0.30, 6, dt); ease('fore', 0.25 * dip, 6, dt); ease('headYaw', T > STAND && T < STEP ? 0.7 : 0.15, 5, dt);
       for (const [k, side] of [['armL', -1], ['armR', 1]]) { const a = G.pose[k]; a[0] = side * 0.10 * (up - dip); a[1] = 0.10 * up + 0.16 * hop - 0.10 * dip; a[2] = -0.06 * dip; }
-      F.clear = F.p[1] - C.height(F.p[0], F.p[2]); R.x = F.p[0]; R.z = F.p[2]; hang(SPEED); sail = null; open = 0;
+      F.clear = F.p[1] - C.height(F.p[0], F.p[2]); R.x = F.p[0]; Kit.hang(F.p, F.clear, sin(F.yaw) * SPEED, F.vy, -cos(F.yaw) * SPEED); sail = null; open = 0;
       if (T >= JUMP) { Object.assign(F, { ph: 'fall', yaw: A.yaw, vh: SPEED - 3, vy: 3.4, side: 3.6, tilt: lean, look: -0.15 }); R.cine = false; A.alone = 1e-6; G.events.push({ type: 'push' }); }
     }
     // the lens: straight up from the snow, its eye on the skier until there is something else to look at, and then round the aeroplane
     const e = F.eye, t = T - JUMP, dx = sin(F.yaw), dz = -cos(F.yaw), q = [1, 2, 3].map(i => key(ROUND, t, i)), by = [A.p[0] - dz * q[0] + dx * q[2], A.p[1] + q[1], A.p[2] + dx * q[0] + dz * q[2]];
     const rise = pow(smooth(0, BESIDE, T), 1.3), left = F.left || s.p, k = F.cut ? 1 : smooth(BESIDE - 0.95, BESIDE + 0.35, T), away = 10 * smooth(0, 1.2, T), pos = v3.lerp([e.p[0] - sin(e.yaw) * away, lerp(e.p[1], F.from[1] + 5, rise), e.p[2] + cos(e.yaw) * away], by, k);
-    const look = (p, y) => { const d = v3.norm([p[0] - pos[0], p[1] + y - pos[1], p[2] - pos[2]]); return [atan2(d[0], -d[2]), Math.asin(clamp(d[1], -1, 1))]; }, mix = (a, b, w) => [a[0] + turnTo(a[0], b[0]) * w, lerp(a[1], b[1], w)];
+    const look = (p, y) => Kit.angles(v3.norm([p[0] - pos[0], p[1] + y - pos[1], p[2] - pos[2]])), mix = (a, b, w) => [a[0] + turnTo(a[0], b[0]) * w, lerp(a[1], b[1], w)];
     let v = mix([e.yaw, e.pit], look(left, 0.9), smooth(0, 0.5, T)); const w = smooth(0.95, 2.3, T), man = smooth(STAND - 0.3, STEP + 0.5, T);
     if (w > 0 || F.cut) {
       // (the aeroplane comes from nearly straight behind: whichever way round the lens set off, it goes on that way)
       const b = look(v3.lerp(A.at(0, 0.1, 0.4), F.p, F.ph === 'leave' ? 0 : man), 0.9 * man), u = F.cut ? 1 : w; let y = turnTo(v[0], b[0]); if (F.round != null) y += 2 * PI * Math.round((F.round - y) / (2 * PI)); F.round = y; v = [v[0] + y * u, lerp(v[1], b[1], u)];
     }
-    v[1] = clamp(v[1], -1.54, 1.2); const cp = cos(v[1]); Render.setCamera(pos, v3.add(pos, [sin(v[0]) * cp, sin(v[1]), -cos(v[0]) * cp]), [0, 1, 0], lerp(e.fov, 0.98, smooth(0, 1.5, T)), 0);
+    Kit.look(pos, Kit.dir(v[0], clamp(v[1], -1.54, 1.2)), lerp(e.fov, 0.98, smooth(0, 1.5, T)));
     if (F.ph === 'fall') { const c = Render.cam; F.lens = { p: v3.sub(c.pos, F.p), f: c.fwd.slice(), fov: c.fovY, k: 0 }; }
-  }
-  // what the rest of the game is told of somebody up in the air
-  function hang(v, dx = sin(F.yaw), dz = -cos(F.yaw)) {
-    const s = G.s, p = F.p; s.p[0] = p[0]; s.p[1] = p[1]; s.p[2] = p[2]; s.h = p[1] - F.clear; s.e = F.clear; s.air = true; s.contact = false; s.airT = 0; s.speed = 0; s.v[0] = dx * v; s.v[1] = F.vy; s.v[2] = dz * v;
   }
 
   // how long until the snow (s, no further than `far`) if the flight went on as it goes: the snow below, or a slope standing in the way
@@ -98,9 +92,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   function step(dt) {
     const p = F.p, K = Input.keys;
-    G.t += dt; F.t += dt;
+    G.t += dt;
     const fa = Input.faT || (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
-    if (Input.btn.jump && !jumpWas) wing(); jumpWas = !!Input.btn.jump;
     // steering; over the edge of the resort it is taken over, the more the farther out
     let want = Input.u * (F.ph === 'wing' ? WING : FALL).turn;
     const out = max(BOX[0] - p[0], p[0] - BOX[1], BOX[2] - p[2], p[2] - BOX[3], 0);
@@ -125,11 +118,11 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     if (F.ph === 'fall') { if (until(dx, dz, LATE + 0.1) <= LATE) { F.ph = 'wing'; F.late = true; } }
     // (over the edge of a drop the snow is far below once more: the fall goes on)
     else if (F.late && F.clear > SHUT && until(dx, dz, 3) >= 3) { F.ph = 'fall'; F.late = false; }
-    R.x = p[0]; R.z = p[2];
+    R.x = p[0];
     if (F.clear <= 0) { touch(dx, dz, dt); return; }
-    hang(F.vh, dx, dz);
+    Kit.hang(p, F.clear, dx * F.vh, F.vy, dz * F.vh);
     open = damp(open, F.ph === 'wing' ? 1 : 0, F.late ? 8 : F.ph === 'wing' ? 5 : 9, dt);
-    figure(dt, dx, dz, fa); lens(dt, dx, dz, fa);
+    figure(dt, dx, dz, fa); lens(dt, fa);
   }
 
   // ---- down: what speed lies along the slope is kept, and the game's own physics takes the skier over
@@ -141,7 +134,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     const n = C.normal(x, z, 0.35).slice(), v = [dx * F.vh, F.vy, dz * F.vh], vn = v3.dot(v, n); for (let i = 0; i < 3; i++) v[i] -= n[i] * vn;
     const sp = v3.len(v), f = min(1, 18 / max(sp, 1e-3));
     const from = { off: v3.sub(c.pos, [x, C.height(x, z), z]), f: c.fwd.slice(), fov: c.fovY };
-    const yaw = F.yaw; F = null; R.flying = false; Object.assign(G.pose, k.pose);
+    const yaw = F.yaw; F.body.back(); F = null; R.flying = false;
     R.place(x, z, yaw);
     for (let i = 0; i < 3; i++) s.v[i] = v[i] * f; s.speed = sp * f; s.air = false;
     G.start(); G.runT = k.runT; G.topSpeed = k.top; G.y0 = s.p[1] + k.drop;
@@ -152,9 +145,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   }
 
   // ---- the body: laid forward over the skis as a ski jumper's in the fall, hanging from the wing under it
-  const P = {}; const ease = (k, v, r, dt) => G.pose[k] = P[k] = damp(P[k] || 0, v, r, dt);
   function figure(dt, dx, dz, fa) {
-    const q = G.pose, fall = F.ph === 'fall', r = G.root, sway = sin(G.t * 1.7) * 0.03;
+    const q = G.pose, { ease } = F.body, fall = F.ph === 'fall', r = G.root, sway = sin(G.t * 1.7) * 0.03;
     F.tilt = damp(F.tilt, fall ? 0.98 + 0.28 * max(fa, 0) + 0.3 * min(fa, 0) : 0.14 + 0.16 * fa, 3.2, dt);
     const ct = cos(F.tilt), st = sin(F.tilt), b = F.bank + sway, cb = cos(b), sb = sin(b), rx = -dz, rz = dx;      // (right of the line of flight)
     const ux = rx * sb, uy = cb, uz = rz * sb;                                                                      // (up, banked into the turn)
@@ -163,42 +155,42 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     ease('crouch', fall ? 0.10 : 0.24, 5, dt); ease('air', fall ? 0.75 : 0.15, 5, dt);
     ease('headYaw', clamp(F.turn * 0.5, -0.5, 0.5), 5, dt); ease('pitchL', fall ? 0.62 : 0.10, 4, dt); ease('pitchR', fall ? 0.62 : 0.10, 4, dt);
     ease('stance', fall ? 0.46 : 0.34, 4, dt); ease('fore', fall ? 0.5 : 0, 4, dt);
-    const hang = P.hang = damp(P.hang || 0, F.ph === 'wing' ? 1 : 0, 6, dt), back = P.back = damp(P.back || 0, fall ? 1 : 0, 4, dt);
+    const hang = F.hang = damp(F.hang || 0, F.ph === 'wing' ? 1 : 0, 6, dt), back = F.back = damp(F.back || 0, fall ? 1 : 0, 4, dt);
     for (const [k, side] of [['armL', -1], ['armR', 1]]) { const a = q[k]; a[0] = side * (0.06 * hang + 0.04 * back); a[1] = 0.62 * hang - 0.05 * back; a[2] = 0.30 * hang + 0.42 * back; }
     sail = { p: F.p.slice(), d: [dx, 0, dz], b: F.bank * 1.25 + sway, pit: 0.10 + 0.12 * fa };
   }
 
   // ---- the lens: behind and above, looking down at the mountain; the lens of the moment before is left without a cut
-  function lens(dt, dx, dz, fa) {
+  function lens(dt, fa) {
     const L = F.lens, w = F.ph === 'wing';
     L.yaw = L.yaw == null ? F.yaw : L.yaw + turnTo(L.yaw, F.yaw) * (1 - exp(-3.2 * dt));
     F.look = damp(F.look, w ? -0.30 - 0.1 * max(fa, 0) : -0.46 - 0.22 * max(fa, 0) + 0.1 * max(-fa, 0), 2.2, dt);
-    const cp = cos(F.look), f = [sin(L.yaw) * cp, sin(F.look), -cos(L.yaw) * cp];
+    const f = Kit.dir(L.yaw, F.look);
     L.dist = damp(L.dist || 7, w ? 9.5 : 8.5, 2, dt); L.up = damp(L.up || 1.5, w ? 1.6 : 2.4, 2, dt);
     const pos = [F.p[0] - f[0] * L.dist, F.p[1] + HIP - f[1] * L.dist * 0.55 + L.up, F.p[2] - f[2] * L.dist], fov = 1.08 + 0.10 * smooth(30, 70, hypot(F.vh, F.vy));
     pos[1] = max(pos[1], C.height(pos[0], pos[2]) + 1.4);
     L.k = min(1, L.k + dt / 0.7); aim(v3.add(F.p, L.p), L.f, L.fov, pos, f, fov, smooth(0, 1, L.k), F.bank * 0.22);
   }
   function aim(p0, f0, v0, p1, f1, v1, k, roll) {
-    const p = v3.lerp(p0, p1, k), f = v3.norm(v3.lerp(f0, f1, k));
-    Render.setCamera(p, v3.add(p, f), [0, 1, 0], lerp(v0, v1, k), (roll || 0) * k);
+    Kit.look(v3.lerp(p0, p1, k), v3.norm(v3.lerp(f0, f1, k)), lerp(v0, v1, k), (roll || 0) * k);
   }
 
   // ---------------------------------------------------------------- into the game's own loop
   const update = G.update, reset = G.reset;
   G.reset = function (s) { if (F && R.cine) R.plane.stop(); F = null; R.flying = R.cine = false; land = null; return reset(s); };
   G.update = function (dt) {
-    const A = R.plane, on = G.mode === 'run' && !R.mapOpen(); if (A && !R.active) A.stop(); else if (on) { if (A && A.alone > 0) A.home(dt); }
+    const A = R.plane, on = G.mode === 'run' && !R.mapOpen(); if (!R.active) A.stop(); else if (on && A.alone > 0) A.home(dt);
     if (F && R.active) {
       if (on) {
         // (left behind, the skier glides to a stand, without the cloud of snow a hard stop would hide in, and the mountain goes on)
         if (F.ph === 'leave') { const v = G.s.v, sp = hypot(v[0], v[2]); Input.u = Input.faT = 0; Input.jump = Input.tuck = false; G.brake = sp > 0.3 && sp < 2.5 ? 1 : 0; if (!G.s.air) for (let i = 0; i < 3; i++) v[i] *= exp(-2.4 * dt); update(dt); if (!F) return; }
-        if (F.ph === 'leave' || F.ph === 'plane') { if (Input.btn.jump && !jumpWas) wing(); jumpWas = !!Input.btn.jump; scene(dt); } else step(dt);
+        if (Input.btn.jump && !jumpWas) wing(); jumpWas = !!Input.btn.jump;
+        if (F.ph === 'leave' || F.ph === 'plane') scene(dt); else step(dt);
         A.smoke(dt);
       }
       if (G.mode === 'run' || G.mode === 'hold') return;
     }
-    update(dt); if (A && on) A.smoke(dt);
+    update(dt); if (on) A.smoke(dt);
     if (open > 0) open = open < 0.02 ? 0 : damp(open, 0, 6, dt);
     if (land && G.mode === 'run') {
       const c = Render.cam, k = smooth(0, 1.1, land.t += dt), s = G.s.p, a = v3.add(s, land.off); a[1] = max(a[1], C.height(a[0], a[2]) + 1);
@@ -208,7 +200,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   };
 
   // ---------------------------------------------------------------- what is drawn: the runs laid over the snow, a column of light, the wing
-  const rgb = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+  const rgb = Kit.lin;
   const RIB_VS = `fn vert(a: VIn) -> VOut { var v: VOut;
     var wp: vec3f = a.c + M.off.xyz; let d: f32 = length(U.camPos.xyz - wp);
     wp += a.s.xyz * (a.s.w * mix(4.5 + 0.0036 * d, 3.0 + 0.0040 * d, M.q.x)); v.wp = wp; v.k = a.k; v.e = vec4f(a.s.w, 0.0, 0.0, 0.0);
@@ -238,7 +230,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     let col: vec3f = v.col * (U.sunCol.rgb * (max(d, 0.0) + 0.38 * max(-d, 0.0)) + amb) * M.p.x;
     o.color = vec4f(applyFog(col, v.wp), 1.0); return o; }`;
   const NX = 18, NZ = 6, LINES = 8, NV = (NX + 1) * (NZ + 1) * 2 + LINES * 4;
-  let gfx, ribs, ribN, ribI, pole, poleI, sailV, sailI, sailN, pipeRib, pipeSail, ready = false, shown = 0;
+  let gfx, ribs, ribN, ribI, pole, poleI, sailV, sailI, sailN, pipeRib, pipeSail, shown = 0;
   const SV = new Float32Array(NV * 9), PV = new Float32Array(4 * 11);
 
   async function build() {
@@ -246,7 +238,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     // each run as a strip that follows the snow under both of its edges
     const V = [], I = [];
     for (const [, type, path] of D.runs) {
-      const col = rgb(type === 'advanced' ? '#101820' : R.colors[type] || '#36739d'), pts = []; let at = 0;
+      const col = rgb(type === 'advanced' ? '#101820' : R.kinds[type].color), pts = []; let at = 0;
       for (let i = 1; i < path.length; i++) { const [a, b] = path[i - 1], [c, d] = path[i], l = hypot(c - a, d - b), n = max(1, Math.ceil(l / 10)); for (let k = i > 1 ? 1 : 0; k <= n; k++) pts.push([lerp(a, c, k / n), lerp(b, d, k / n), at + l * k / n]); at += l; }
       pts.forEach(([x, z, s], i) => {
         const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, sx = -(b[1] - a[1]) / l, sz = (b[0] - a[0]) / l;
@@ -264,9 +256,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
       varyings: { wp: 'vec3f', k: 'vec4f', e: 'vec4f' }, uniforms: { off: 'vec4f', q: 'vec4f' }, textures: { tSky: '2d' }, vs: RIB_VS, fs: RIB_FS });
     pipeSail = gfx.pipeline({ name: 'candSail', lib: [SL.common, SL.hash, SL.fog], cull: 'none', buffers: [{ attrs: [['pos', 'vec3f'], ['nrm', 'vec3f'], ['col', 'vec3f']] }],
       varyings: { wp: 'vec3f', nrm: 'vec3f', col: 'vec3f' }, uniforms: { p: 'vec4f' }, textures: { tSky: '2d' }, vs: SAIL_VS, fs: SAIL_FS });
-    for (const p of [pipeRib, pipeSail]) if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(p); else gfx.finishPipeline(p);
+    await Kit.pipes(gfx, pipeRib, pipeSail);
     Render.passes.opaque.push(drawSail); Render.passes.transparent.push(drawRuns);
-    ready = true;
   }
 
   function drawRuns(r) {
@@ -307,14 +298,10 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     gfx.draw(pipeSail, { u: { p: [1, 0, 0, 0] }, tex: { tSky: Sky.lut }, vb: [sailV], ib: sailI, count: sailN });
   }
 
-  // (and neither does the wing over the skier's head streak with the snow: 09_post.js, Post.others)
-  const cloth = { c: [0, 0, 0], r: 2.3, m: [0, 0, 0] }, hung = [0, 0, 0]; let hadCloth = false;
-  App.onTick.push(() => {
-    const on = open > 0.02 && !!sail, k = Post.others.indexOf(cloth), o = Render.origin; if (on) { const p = [sail.p[0] + sin(sail.b) * 4, sail.p[1] + 4.4, sail.p[2]]; for (let i = 0; i < 3; i++) { cloth.c[i] = p[i] - o[i]; cloth.m[i] = hadCloth ? p[i] - hung[i] : 0; hung[i] = p[i]; } if (k < 0) Post.others.push(cloth); } else if (k >= 0) Post.others.splice(k, 1); hadCloth = on;
-  });
+  const cloth = Kit.moves(2.3);
   App.onTick.push(dt => {
-    if (App.ready && !gfx && R.active) build().catch(e => console.warn('vuelo', e));
-    shown = damp(shown, F ? 1 : 0, F ? 1.6 : 3, dt);
+    if (App.gfx && !gfx && R.active) build().catch(e => console.warn('vuelo', e));
+    shown = damp(shown, F ? 1 : 0, F ? 1.6 : 3, dt); cloth(open > 0.02 && sail && [sail.p[0] + sin(sail.b) * 4, sail.p[1] + 4.4, sail.p[2]]);
   });
 
   // ---------------------------------------------------------------- words: the runs' names over the snow, and the line at the top
@@ -339,11 +326,11 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     }
     const near = []; for (const a of NAMES) { const d = hypot(a.x - F.p[0], a.z - F.p[2]); if (d < 1900 && d > 50 && !(t && t.run === a.run)) near.push([d, a]); }
     near.sort((a, b) => a[0] - b[0]); let n = 0;
-    for (const [, a] of near) { if (n > 11) break; const v = project(a.x, a.y, a.z, 2400); if (v) { tag(v[0], v[1], a.run[0], R.colors[a.run[1]] || '#36739d'); n++; } }
+    for (const [, a] of near) { if (n > 11) break; const v = project(a.x, a.y, a.z, 2400); if (v) { tag(v[0], v[1], a.run[0], R.kinds[a.run[1]].color); n++; } }
   }
 
   R.fly = { launch, wing, labels,
-    status: () => !F ? '' : R.cine ? 'llega la avioneta' : Math.round(F.clear) + ' m sobre la nieve',
-    wingLabel: () => !F ? '' : R.cine ? 'Espacio · Saltar ya' : F.ph === 'fall' ? 'Espacio · Abrir el ala' : F.clear > SHUT && !F.late ? 'Espacio · Cerrar el ala' : '',
+    status: () => R.cine ? 'llega la avioneta' : Math.round(F.clear) + ' m sobre la nieve',
+    wingLabel: () => R.cine ? 'Espacio · Saltar ya' : F.ph === 'fall' ? 'Espacio · Abrir el ala' : F.clear > SHUT && !F.late ? 'Espacio · Cerrar el ala' : '',
     state: () => F && { ph: F.ph, T: F.T, p: F.p.slice(), yaw: F.yaw, clear: F.clear, vh: F.vh, vy: F.vy, open } };
 })();

@@ -5,18 +5,17 @@
 // Keys: up / W goes (the poles, uphill too; at speed a tuck), down / S brakes, Shift tucks, and drives the edges in a turn. A phone's left
 // thumb does the same, up and down. (The iOS and visionOS players keep the controls they were made with.)
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
-  const G = Game, S = G.s, C = Course, { hypot, abs, min, max, sin, cos, atan2, asin, exp, sign, PI } = Math;
+  const G = Game, S = G.s, C = Course, { hypot, abs, min, max, sin, cos, atan2, exp, sign } = Math, { turnTo } = Kit;
   const IN = 2.8, OUT = 3.7;          // m/s: under the one the slow step takes over, over the other it hands back
   const GRAV = 9.81;
   const STROKE = 0.95, PLANT = 0.22;  // s a double-pole stroke lasts, and how far into it the poles go in (as in 07_game.js)
-  const turnTo = (a, b) => atan2(sin(b - a), cos(b - a)), EMPTY = {};
   const Q = { H: null, v: 0, w: 0, on: false, still: 0, go: 0, p: [0, 0] };
-  G.free = true; G.brake = 0; G.brakeSide = 1;
+  G.free = true; G.brake = 0; G.brakeSide = 1; G.slow = Q;          // (slow: the step below keeps its own speed. What stops a skier, a net say, has to slow that too)
 
   // ---------------------------------------------------------------- the controls
   const read = Input.update;
   Input.update = function (dt) {
-    mouse(dt); read(dt); if (hand.up) hand.up = Input.keys.Space = false; Q.go = 0; G.brake = 0; if (G.mode !== 'run' || typeof Resort !== 'undefined' && Resort.flying) return;
+    mouse(dt); read(dt); if (hand.up) hand.up = Input.keys.Space = false; Q.go = 0; G.brake = 0; if (G.mode !== 'run' || Resort.flying) return;
     const f = Input.faT || 0, shift = Input.tuck, turning = abs(Input.u) > 0.3;
     Q.go = sat((f - 0.15) / 0.4); const back = sat((-f - 0.15) / 0.4);
     // (the brake swings the skis across to the side being steered to, or else the side they were last on)
@@ -86,13 +85,13 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   // The lens follows behind the skier by a spring, leaning a little into the turn, and looks down or up with the slope ahead. Taken hold of as the run
   // starts (or with a click on the picture), the mouse with its right button down turns it round the skier; let go, it swings back by itself, or at once with C.
   // Esc lets go of the mouse and opens the menu
-  const canvas = document.getElementById('view'), L = { on: false, yaw: 0, pit: 0, back: false, ours: false, T: null, dist: 5, k: 0, from: null, idle: 9, vy: 0, vp: 0, turn: 0, was: null }, R = typeof Resort !== 'undefined' ? Resort : EMPTY;
+  const canvas = document.getElementById('view'), L = { on: false, yaw: 0, pit: 0, back: false, ours: false, T: null, dist: 5, k: 0, from: null, idle: 9, vy: 0, vp: 0, turn: 0, was: null }, R = Resort;
   const fine = () => !!(UI && !UI.hh) && matchMedia('(pointer: fine)').matches, held = () => document.pointerLockElement === canvas, mapOpen = () => !!(R.mapOpen && R.mapOpen());
   const playing = () => G.mode === 'run' && !UI.open && !mapOpen() && !App.photoFrame;
   function take() { if (held() || !fine() || !canvas.requestPointerLock) return; try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } }
   function letGo() { if (held()) { L.ours = true; document.exitPointerLock(); } }
   document.addEventListener('pointerlockchange', () => {
-    if (held()) { L.ours = false; if (!L.on) { L.on = true; L.T = null; } return; }
+    if (held()) { L.ours = false; return; }
     if (!L.ours) setTimeout(() => { if (playing() && !held() && UI.state === 'run') UI.menu(true); }, 80);
     L.ours = false;
   });
@@ -151,17 +150,16 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   // the point the lens turns about, and how it stands: pulled in where a wall or a pylon would come between, and never under the snow
   function aim(dt) {
     if (R.cine) { L.T = null; return; }          // (the scene with the aeroplane has its own: 99zb_candanchu_vuelo.js)
-    const c = Render.cam, p = S.p, fly = !!R.flying, lift = !!(R.riding && R.riding()), view = G.view || 'chase';
+    const c = Render.cam, p = S.p, fly = !!R.flying, lift = riding(), view = G.view || 'chase';
     if (!fly && !lift && view !== 'chase') {
       // (from inside the helmet the eyes turn with it too, as far as a neck and shoulders go)
       if (view !== 'fp') { L.T = null; return; }
-      if (!L.T) { L.yaw = atan2(c.fwd[0], -c.fwd[2]); L.pit = asin(clamp(c.fwd[1], -1, 1)); L.T = p.slice(); }
-      const H = G.heading(); follow(dt, H, -0.16, 1.5); const a = H + clamp(turnTo(H, L.yaw), -1.5, 1.5);
-      const b = clamp(L.pit, -0.9, 0.6), q = [sin(a) * cos(b), sin(b), -cos(a) * cos(b)]; Render.setCamera(c.pos, v3.add(c.pos, q), [0, 1, 0], c.fovY, c.roll || 0); return;
+      if (!L.T) { [L.yaw, L.pit] = Kit.angles(c.fwd); L.T = p.slice(); }
+      const H = G.heading(); follow(dt, H, -0.16, 1.5); Kit.look(c.pos, Kit.dir(H + clamp(turnTo(H, L.yaw), -1.5, 1.5), clamp(L.pit, -0.9, 0.6)), c.fovY, c.roll); return;
     }
     const high = fly ? 1.1 : 1.2, H = fly || lift ? atan2(G.root.fwd[0], -G.root.fwd[2]) : G.heading();
     // (a run begun, or the skier put somewhere else: from where the lens was, round to behind the skier)
-    if (!L.T || hypot(L.T[0] - p[0], L.T[2] - p[2]) > 8) { L.yaw = H; L.pit = -0.17; L.back = false; L.idle = 9; L.vy = L.vp = L.turn = 0; L.was = H; L.lie = 0; L.T = [p[0], p[1] + high, p[2]]; L.k = 0; L.from = { y: turnTo(H, atan2(c.fwd[0], -c.fwd[2])), p: asin(clamp(c.fwd[1], -1, 1)), d: clamp(v3.len(v3.sub(c.pos, L.T)), 3, 10), o: c.pos.slice(), r: null }; L.near = L.from.d; }
+    if (!L.T || hypot(L.T[0] - p[0], L.T[2] - p[2]) > 8) { L.yaw = H; L.pit = -0.17; L.back = false; L.idle = 9; L.vy = L.vp = L.turn = 0; L.was = H; L.lie = 0; L.T = [p[0], p[1] + high, p[2]]; L.k = 0; const [y, pit] = Kit.angles(c.fwd); L.from = { y: turnTo(H, y), p: pit, d: clamp(v3.len(v3.sub(c.pos, L.T)), 3, 10), o: c.pos.slice(), r: null }; L.near = L.from.d; }
     // (how the land lies over the next sixteen metres: the picture goes with a good part of it. In the air it is left as it was)
     if (!fly && !S.air) { const x = p[0] + sin(H) * 16, z = p[2] - cos(H) * 16; L.lie = damp(L.lie || 0, Math.atan((C.height(x, z, 8) - C.height(p[0], p[2], 8)) / 16), 2.5, dt); }
     follow(dt, H, fly ? -0.34 : lift ? -0.06 + 0.5 * L.lie : clamp(-0.13 + 0.42 * L.lie, -0.42, 0.10), fly ? 0.8 : 1);
@@ -170,8 +168,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     L.T[0] += (p[0] - L.T[0]) * e; L.T[2] += (p[2] - L.T[2]) * e; L.T[1] += (p[1] + high - L.T[1]) * ey;
     L.dist = damp(L.dist, fly ? 9.5 : lift ? 6 : lerp(4.9, 6, smooth(3, 28, sp)), 2.5, dt);
     let yaw = L.yaw, pit = L.pit, d = L.dist, s = 0; if (L.k < 1) { s = 1 - smooth(0, 1, L.k); L.k = min(1, L.k + dt / (fly ? 1.2 : 0.8)); yaw += L.from.y * s; pit += (L.from.p - pit) * s; d += (L.from.d - d) * s; }
-    let f = [sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit)];
-    const far = d; if (R.hit) for (let i = 1; i <= 6; i++) { const q = d * i / 6, x = L.T[0] - f[0] * q, z = L.T[2] - f[2] * q; if (R.hit(x, z, rk) && L.T[1] - f[1] * q < rk.top) { d = max(1.2, q - d / 6); break; } }
+    let f = Kit.dir(yaw, pit);
+    const far = d; if (R.active && R.hit) for (let i = 1; i <= 6; i++) { const q = d * i / 6, x = L.T[0] - f[0] * q, z = L.T[2] - f[2] * q; if (R.hit(x, z, rk) && L.T[1] - f[1] * q < rk.top) { d = max(1.2, q - d / 6); break; } }
     // (the hill standing behind the lens: it comes in toward the skier, and what is still wanting it rises, keeping the figure in the picture)
     const at = q => { const o = v3.mad(L.T, f, -q); o[1] += 0.5; return o; }, under = o => C.height(o[0], o[2]) + 0.6 - o[1];
     let o = at(d); for (let i = 0; i < 8 && under(o) > 0 && d > 2.8; i++) o = at(d = max(2.8, d - 0.4));
@@ -181,7 +179,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     if (lack > 0) o[1] += lack; L.tilt = damp(L.tilt || 0, lack > 0 ? (1 - smooth(0.05, 0.35, pit)) * sat(lack / 0.5) : 0, 6, dt);
     if (L.tilt > 1e-3) f = v3.norm(v3.lerp(f, v3.norm(v3.sub(v3.add(L.T, [0, 0.35, 0]), o)), L.tilt));
     o[1] += C.nearLift(o, f, c.fovY, Render.W / Render.H, c.near, 0.05, 0);
-    Render.setCamera(o, v3.add(o, f), [0, 1, 0], c.fovY, fly || lift ? 0 : -S.lean * 0.06);
+    Kit.look(o, f, c.fovY, fly || lift ? 0 : -S.lean * 0.06);
   }
   const update = G.update, reset = G.reset;
   G.reset = function (s) { Q.H = null; Q.on = false; return reset(s); };
@@ -198,5 +196,4 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     if (on && !was) take(); if (!on && was) { letGo(); loose(); } if (riding()) loose(); was = on; if (on && !L.on) { L.on = true; L.T = null; }
     tip.hidden = !on || held() || !canvas.requestPointerLock;
   });
-  G.look = { state: L, take, letGo, turn(x, y) { L.on = true; L.idle = 0; L.yaw += x; L.pit = clamp(L.pit + y, -1.25, 0.75); }, slow: Q };
 })();

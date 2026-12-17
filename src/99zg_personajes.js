@@ -3,8 +3,8 @@
 // The clothes are painted here over the figure's own picture (08k_tripo.js), each patch of it known by the place on the body it belongs to; what is worn
 // on the head is made here too and goes with the head. In the browser only (the iOS and visionOS players keep the one figure).
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof TripoSkin !== 'undefined') (() => {
-  const { abs, min, max, sin, cos, pow, sign, sqrt, hypot, atan2, round, floor, ceil, exp, PI } = Math, { add, sub, mul, dot, cross, norm, len } = v3;
-  const lin = h => [1, 3, 5].map(i => pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2)), hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const { abs, min, max, sin, cos, pow, sign, sqrt, hypot, round, floor, ceil, exp, PI } = Math, { add, sub, mul, norm, len } = v3, { lin, grid } = Kit;
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const KEY = 'cold-smoke.skier';
   // coat, trim (the harness, the zip), legs, hands, fingers: the cloth. tint: what was orange on the skis, the poles and the boots. mask: the gaiter (null: a bare face).
   // shell, how glossy; lens: its middle, its rim, how much it mirrors; strap and the patch on it by the lens
@@ -25,13 +25,15 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
   const CHEST = 2, HEAD = 3, HANDS = [6, 9], BODY = new Set([1, 2, 4, 5, 7, 8, 20, 21, 24, 25]), LEGS = new Set([0, 10, 11, 13, 14, 18, 19, 22, 23]), FACE = new Set([3, 26]);
   // the word on the chest, as a small picture to look up
   function print(t) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.font = '900 108px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const k = min(1.5, 490 / g.measureText(t).width); g.translate(256, 70); g.scale(k, 1); g.fillStyle = '#fff'; g.fillText(t, 0, 0); const d = g.getImageData(0, 0, 512, 128).data; return (u, v) => u < 0 || u >= 1 || v < 0 || v >= 1 ? 0 : d[(floor(v * 128) * 512 + floor(u * 512)) * 4 + 3] / 255; }
-  function paint(K, src) {
+  // (a fifth of a second's work: done in short goes, so that the lens setting off round the skier does not stumble)
+  async function paint(K, src) {
+    let t0 = performance.now(); const rest = async () => { if (performance.now() - t0 > 8) { await new Promise(r => setTimeout(r)); t0 = performance.now(); } };
     const { w, h, px } = src, out = new Uint8Array(px), D = TripoSkin.decode(), V = D.verts, coat = hex(K.coat), trim = hex(K.trim), mask = K.mask && hex(K.mask), fing = K.fingers && hex(K.fingers), ink = K.word && print(K.word);
     // what a patch is, by its colour: the orange of the shell, the blue of the harness, the brown of the pack, or neither
     const kind = o => { const r = px[o] / 255, g = px[o + 1] / 255, b = px[o + 2] / 255, hi = max(r, g, b), s = hi > 0.02 ? (hi - min(r, g, b)) / hi : 0; return r >= hi && s > 0.68 && r > 0.2 ? 1 : b >= hi && s > 0.42 && b > 0.14 ? 2 : r >= hi && s > 0.36 && r > 0.3 ? 3 : 0; };
     const put = (o, c, k) => { for (let i = 0; i < 3; i++) out[o + i] = clamp(round(c[i] * k * 255), 0, 255); };
     const dye = (o, t) => { if (t === 1) put(o, coat, 0.40 + 0.62 * pow(px[o] / 255, 1.5)); else if (t === 2) put(o, trim, 0.35 + 1.1 * px[o + 2] / 255); out[o + 3] = t === 3 ? 0 : 255; };
-    for (let i = 0; i < w * h; i++) dye(i * 4, kind(i * 4));
+    for (let y = 0; y < h; y++) { for (let i = y * w; i < (y + 1) * w; i++) dye(i * 4, kind(i * 4)); await rest(); }
     // and then triangle by triangle, where on the body it is
     const bone = i => { const o = i * 4; return D.bw[o + 2] >= 0.5 ? D.bw[o] : D.bw[o + 1]; }, P = i => [V[i * 10], V[i * 10 + 1], V[i * 10 + 2]], uv = i => [V[i * 10 + 8] * w, V[i * 10 + 9] * h], bind = D.bindA;
     const face = (q, o, lum) => {      // (the head as the helmet knows it: from the middle of it, x to the right, y up, z back)
@@ -46,6 +48,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
     const cloth = (o, lum, flap = 0) => { const k = max(flap, smooth(0.16, 0.66, (px[o] - px[o + 2]) / 255)), a = flap > 0.5 ? 0.98 : 0.40 + 0.62 * pow(px[o] / 255, 1.5), d = 0.55 + 1.2 * lum; for (let i = 0; i < 3; i++) out[o + i] = clamp(round(lerp(trim[i] * d, coat[i] * a, k) * 255), 0, 255); out[o + 3] = 255; };
     const sq = x => x * x;
     for (let t = 0; t < D.ni; t += 3) {
+      if (t % 96 === 0) await rest();
       const I = [D.idx[t], D.idx[t + 1], D.idx[t + 2]], B = I.map(bone), b = B[0] === B[1] || B[0] === B[2] ? B[0] : B[1], hand = HANDS.includes(b), leg = LEGS.has(b), head = FACE.has(b), body = BODY.has(b); if (!hand && !leg && !head && !body) continue;
       const a = uv(I[0]), c = uv(I[1]), d = uv(I[2]), area = (c[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (c[1] - a[1]); if (abs(area) < 1e-6) continue;
       const p = I.map(P), q = p.map(v => inBone(bind[head ? HEAD : body ? CHEST : b] || bind[0], v)), nz = V[I[0] * 10 + 5], grow = 1.4 / sqrt(abs(area));
@@ -67,13 +70,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
   const WORD = 0.034, FLAP = [0.046, 0.050];          // where on the chest the word stands, and half the height of the flap it is on, m
 
   // ---------------------------------------------------------------- what is worn on the head: x to its right, y up, z back; from the middle of it, metres
-  let VB, IB; const SHELL = 0, CLOTH = 1, LENS = 2, HARD = 3;
-  function sheet(P, mat, col, from, uv, sh = 0) {
-    const n = P.length, m = P[0].length, o = VB.length / 13, at = (i, j) => P[max(0, min(n - 1, i))][max(0, min(m - 1, j))], f = typeof from === 'function' ? from : () => from;
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const N0 = cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1))), out = sub(P[i][j], f(i, j)); let N = len(N0) > 1e-10 ? norm(N0) : norm(out); if (dot(N, out) < 0) N = mul(N, -1); const t = uv ? uv(i, j) : [0, 0]; VB.push(...P[i][j], ...N, t[0], t[1], mat, sh, ...col); }
-    for (let i = 1; i < n; i++) for (let j = 1; j < m; j++) { const k = o + i * m + j; IB.push(k - m - 1, k - m, k - 1, k - 1, k - m, k); }
-  }
-  const grid = (n, m, f) => Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => f(i / n, j / m)));
+  let M; const SHELL = 0, CLOTH = 1, LENS = 2, HARD = 3;
+  const sheet = (...a) => M.sheet(...a);
   const pw = (x, e) => sign(x) * pow(abs(x), e);
   // a soft box (k small) or a ball (k = 1)
   const blob = (c, r, mat, col, k = 1, sh = 0, n = 12, m = 20, turn = 0) => { const ct = cos(turn), st = sin(turn); sheet(grid(n, m, (s, t) => { const a = s * PI, b = t * 2 * PI, q = [r[0] * pw(sin(a), k) * pw(cos(b), k), r[1] * pw(cos(a), k), r[2] * pw(sin(a), k) * pw(sin(b), k)]; return [c[0] + q[0] * ct + q[2] * st, c[1] + q[1], c[2] - q[0] * st + q[2] * ct]; }), mat, col, c, null, sh); };
@@ -81,10 +79,10 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
   const C0 = [-0.004, 0.004, 0.014], R0 = [0.124, 0.152, 0.150];
   const rim = way => { const a = abs(way) / PI; return lerp(0.040, -0.066, smooth(0.28, 0.50, a)) + 0.028 * smooth(0.58, 0.80, a); };
   const egg = (way, y, k = 1) => { const v = clamp((y - C0[1]) / R0[1], -0.96, 1), r = pow(max(0, 1 - pow(abs(v), v > 0 ? 2.15 : 2.4)), 0.5); return [C0[0] + sin(way) * R0[0] * r * k, C0[1] + v * R0[1] * k, C0[2] - cos(way) * R0[2] * r * k]; };
-  const onEgg = (way, t, k) => { const top = C0[1] + R0[1], a = (1 - t) * PI / 2; return egg(way, lerp(rim(way), top, t <= 0 ? 0 : 1 - pow(1 - sin(PI / 2 - a), 1)), k); };
+  const onEgg = (way, t) => egg(way, lerp(rim(way), C0[1] + R0[1], sin(t * PI / 2)));
   function helmet(H) {
-    const c = lin(H.shell), black = lin('#0e0f11'), dim = mul(c, 0.55);
-    sheet(grid(22, 64, (t, s) => onEgg((s - 0.5) * 2 * PI, pow(t, 0.8), 1)), SHELL, c, C0, null, H.gloss);
+    const c = lin(H.shell), black = lin('#0e0f11');
+    sheet(grid(22, 64, (t, s) => onEgg((s - 0.5) * 2 * PI, pow(t, 0.8))), SHELL, c, C0, null, H.gloss);
     // its edge turns in, over a black lining
     sheet([0, 1, 2].map(i => Array.from({ length: 65 }, (_, j) => { const w = (j / 64 - 0.5) * 2 * PI, p = egg(w, rim(w), 1); return i === 0 ? p : i === 1 ? add(v3.lerp(C0, p, 0.985), [0, -0.006, 0]) : add(v3.lerp([C0[0], p[1], C0[2]], p, 0.86), [0, -0.003, 0]); })), CLOTH, black, (i, j) => [C0[0], 0.05, C0[2]]);
     // a short peak over the brow
@@ -117,8 +115,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
     if (!K.mask) blob([-0.004, -0.066, -0.102], [0.0135, 0.020, 0.0165], CLOTH, lin('#dbb09e'), 1, 1);      // (the nose, under the notch)
   }
 
-  const ATT = { attrs: [['pos', 'vec3f'], ['nrm', 'vec3f'], ['uv', 'vec4f'], ['col', 'vec3f']] }, UNI = { X: 'vec4f', Y: 'vec4f', Z: 'vec4f', O: 'vec4f', a: 'vec4f', b: 'vec4f', c: 'vec4f' }, PLACE = 'let wp: vec3f = M.O.xyz + M.X.xyz * a.pos.x + M.Y.xyz * a.pos.y + M.Z.xyz * a.pos.z; ';
-  const FS = `fn mirror(q: vec3f) -> vec3f { let s: vec3f = skyLut(normalize(vec3f(q.x, max(q.y, 0.02) + 0.03, q.z))); let g: vec3f = (U.sunCol.rgb * (0.34 * saturate(U.sunDir.y * 2.0)) + U.ambSky.rgb) * vec3f(0.80, 0.84, 0.90); return mix(g, s, smoothstep(-0.10, 0.06, q.y)); }
+  const UNI = { ...Kit.FRAME, a: 'vec4f', b: 'vec4f', c: 'vec4f' };
+  const FS = `${Kit.mirror(0.34, [0.80, 0.84, 0.90], -0.10, 0.06)}
   fn frag(v: VOut) -> FOut { var o: FOut; let E: vec3f = normalize(U.camPos.xyz - v.wp); let L: vec3f = U.sunDir.xyz; var N: vec3f = normalize(v.nrm); if (dot(N, E) < 0.0) { N = -N; }
     let m: f32 = floor(v.uv.z + 0.5); let sh: f32 = shadowAt(v.wp + N * 0.012, 0.0010); let nl: f32 = dot(N, L); let ne: f32 = saturate(dot(N, E)); let nh: f32 = saturate(dot(N, normalize(E + L)));
     let lamp: vec3f = lampLight(v.wp) * saturate(dot(N, normalize(U.lamp.xyz - v.wp)) * 0.7 + 0.3); let amb: vec3f = U.ambSky.rgb * (0.60 + 0.45 * N.y) + U.ambGnd.rgb * (0.60 - 0.45 * N.y) + twiLight(N) + lamp; var alb: vec3f = v.col;
@@ -135,20 +133,19 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
   // ---------------------------------------------------------------- made when first asked for, kept after
   let gfx, pipe, pipeSh, pipes = null; const made = {};
   const ready = () => pipes || (pipes = (async () => {
-    gfx = App.gfx; pipe = gfx.pipeline({ name: 'casco', lib: [SL.common, SL.hash, SL.fog, SL.shadow], cull: 'none', buffers: [ATT], varyings: { wp: 'vec3f', nrm: 'vec3f', uv: 'vec4f', col: 'vec3f' }, uniforms: UNI, textures: { tShadow: 'shadow', tSky: '2d' }, vs: `fn vert(a: VIn) -> VOut { var v: VOut; ${PLACE} v.nrm = M.X.xyz * a.nrm.x + M.Y.xyz * a.nrm.y + M.Z.xyz * a.nrm.z; v.uv = a.uv; v.col = a.col; v.wp = wp; v.clip = U.viewProj * vec4f(wp, 1.0); return v; }`, fs: FS });
-    pipeSh = gfx.pipeline({ name: 'cascoSombra', lib: [SL.common], buffers: [ATT], colorFormat: null, cull: 'none', depthBias: 2, depthBiasSlope: 2.5, varyings: {}, uniforms: UNI, textures: {}, fs: null, vs: `fn vert(a: VIn) -> VOut { var v: VOut; ${PLACE} v.clip = U.shadowVP * vec4f(wp, 1.0); return v; }` });
-    for (const p of [pipe, pipeSh]) if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(p); else gfx.finishPipeline(p);
+    gfx = App.gfx; pipe = gfx.pipeline({ name: 'casco', lib: [SL.common, SL.hash, SL.fog, SL.shadow], cull: 'none', buffers: [Kit.ATT], varyings: Kit.VARY, uniforms: UNI, textures: { tShadow: 'shadow', tSky: '2d' }, vs: Kit.VS, fs: FS });
+    pipeSh = gfx.pipeline(Kit.shadow('cascoSombra', Kit.PLACE, UNI)); await Kit.pipes(gfx, pipe, pipeSh);
     Render.passes.opaque.push(r => draw(r, false)); Render.passes.shadow.push(r => draw(r, true));
   })());
   const make = id => made[id] || (made[id] = (async () => {
-    const K = WHO[id]; if (!K.coat) return { tex: null, n: 0 }; await ready(); const src = await picture(), P = paint(K, src), tex = gfx.texture({ w: P.w, h: P.h, format: 'rgba8', data: P.data, filter: 'linear', wrap: 'clamp' });
-    VB = []; IB = []; helmet(K.helmet); goggles(K); const vb = gfx.buffer(new Float32Array(VB), 'vertex'), ib = gfx.buffer(new Uint32Array(IB), 'index'), n = IB.length; VB = IB = null;
-    return { tex, vb, ib, n, a: [...lin(K.lens[0]), K.lens[3]], b: [...lin(K.lens[1]), 0], c: [...lin(K.lens[2]), 0], tint: [...lin(K.tint), 1], coat: lin(K.coat), fingers: K.fingers ? lin(K.fingers) : null };
+    const K = WHO[id]; if (!K.coat) return { tex: null, n: 0 }; const [src] = await Promise.all([picture(), ready()]), P = await paint(K, src), tex = gfx.texture({ w: P.w, h: P.h, format: 'rgba8', data: P.data, filter: 'linear', wrap: 'clamp' });
+    M = Kit.mesh(); helmet(K.helmet); goggles(K); const n = M.I.length, { vb, ib } = M.upload(gfx); M = null;
+    return { tex, vb, ib, n, a: [...lin(K.lens[0]), K.lens[3]], b: [...lin(K.lens[1]), 0], c: [...lin(K.lens[2]), 0], tint: [...lin(K.tint), 1], coat: lin(K.coat), fingers: K.fingers && lin(K.fingers) };
   })());
   let worn = null, asked = null;
   async function wear(id) {
     asked = id; const K = await make(id); if (asked !== id) return; worn = K; TripoSkin.dress(K.tex); Skier.tint = K.tint || null;
-    const fp = typeof Fpv !== 'undefined' ? Fpv : null; if (fp && fp.wear) fp.wear(K.coat || null, K.fingers || null, K.tint || null);
+    Fpv.wear(K.coat, K.fingers, K.tint);
   }
   function draw(r, shadow) {
     const W = Skier.world; if (!worn || !worn.n || !App.skierRoot || !W || !W.J || !W.hb || !Skier.mesh || Skier.mesh.v !== 'c' || Skier.lensCut) return;
@@ -199,7 +196,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/ && typeof T
   Game.update = function (dt) {
     update(dt); const title = Game.mode === 'title' && !App.swapping; turnT = title ? max(0, turnT - dt) : 0; const want = turnT > 0 ? FRONT : 0, k = title ? 2.6 : 7; wv += (k * k * (want - way) - 2 * k * wv) * dt; way += wv * dt;
     if (abs(way) < 2e-3 && !want) { way = wv = 0; return; } if (XR.active || Game.view && Game.view !== 'chase') return;
-    const c = Render.cam, p = Game.root.pos, s = sin(way), q = cos(way), rot = v => [v[0] * q - v[2] * s, v[1], v[0] * s + v[2] * q], near = lerp(1, 0.64, smooth(0, FRONT, abs(way))), o = add(p, mul(rot(sub(c.pos, p)), near)), f = rot(c.fwd), lift = max(0, Course.height(o[0], o[2]) + 0.5 - o[1]); o[1] += lift; f[1] -= lift * 0.18; Render.setCamera(o, add(o, f), [0, 1, 0], c.fovY, c.roll || 0);
+    const c = Render.cam, p = Game.root.pos, s = sin(way), q = cos(way), rot = v => [v[0] * q - v[2] * s, v[1], v[0] * s + v[2] * q], near = lerp(1, 0.64, smooth(0, FRONT, abs(way))), o = add(p, mul(rot(sub(c.pos, p)), near)), f = rot(c.fwd), lift = max(0, Course.height(o[0], o[2]) + 0.5 - o[1]); o[1] += lift; f[1] -= lift * 0.18; Kit.look(o, f, c.fovY, c.roll);
   };
 
   menu();

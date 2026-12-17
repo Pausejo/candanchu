@@ -2,8 +2,7 @@
 // skier. Its shape, its paint, the haze of its propeller, its smoke and the sound of its engine are all made here; where it goes is told by the
 // flight (99zb_candanchu_vuelo.js) until the skier has jumped, and after that it goes home by itself. Only over the resort, in the browser.
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
-  const R = Resort, { hypot, abs, min, max, sin, cos, pow, sign, PI, floor, atan2, exp } = Math, { add, sub, mul, dot, cross, norm, len } = v3;
-  const rgb = h => [1, 3, 5].map(i => pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+  const R = Resort, rgb = Kit.lin, { abs, min, max, sin, cos, pow, sign, PI, exp } = Math, { add, sub, mul, dot, cross, len } = v3;
   // x to its right, y up, z the way it flies; metres. The nose at +3.3, the tail at -3.7
   const NOSE = 3.3, TAIL = -3.7, SPAN = 4.3, YT = 0.62, YB = -0.64, PROP = [0, -0.02, 3.2];
   const A = R.plane = { on: false, p: [0, 0, 0], yaw: 0, pitch: 0, roll: 0, v: 55, t: 0, alone: 0, X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, -1], deck: 0.47 };
@@ -18,8 +17,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     // words as the racers wear them: red, edged with white, and as wide as there is room for
     const word = (t, x, y, px, wide, edge = 0.16) => { g.save(); g.font = face(px); const k = min(1.25, wide / g.measureText(t).width); g.translate(x, y); g.scale(k, 1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = WHITE; g.lineWidth = px * edge; g.strokeText(t, 0, 0); g.fillStyle = RED; g.fillText(t, 0, 0); g.restore(); };
     // the badge: a sun with two red summits before it, snow on both
-    const badge = (x, y, r, dir = 1) => {
-      g.save(); g.translate(x, y); g.scale(dir, 1); g.fillStyle = GOLD; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    const badge = (x, y, r) => {
+      g.save(); g.translate(x, y); g.fillStyle = GOLD; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
       const peak = (px, py, w, h) => { g.beginPath(); g.moveTo(px - w, py); g.lineTo(px, py - h); g.lineTo(px + w, py); g.closePath(); g.lineWidth = r * 0.10; g.strokeStyle = WHITE; g.lineJoin = 'round'; g.stroke(); g.fillStyle = RED; g.fill(); g.fillStyle = WHITE; g.beginPath(); g.moveTo(px, py - h); g.lineTo(px + w * 0.36, py - h * 0.64); g.lineTo(px + w * 0.12, py - h * 0.70); g.lineTo(px - w * 0.05, py - h * 0.56); g.lineTo(px - w * 0.36, py - h * 0.64); g.closePath(); g.fill(); };
       peak(-r * 0.38, r * 0.62, r * 0.72, r * 1.05); peak(r * 0.42, r * 0.66, r * 0.82, r * 1.45); g.restore();
     };
@@ -34,7 +33,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
       g.fillStyle = GOLD; g.fillRect(x, y - 4, w, 12); g.restore(); }
     // the sides: the right one has the nose to the right, the left one to the left
     SIDE.forEach(([x, y, w, h], left) => {
-      const X = z => left ? x + (NOSE - z) / (NOSE - TAIL) * w : x + (z - TAIL) / (NOSE - TAIL) * w, Y = m => y + (YT - m) / (YT - YB) * h, u = w / (NOSE - TAIL), d = left ? -1 : 1;
+      const X = z => left ? x + (NOSE - z) / (NOSE - TAIL) * w : x + (z - TAIL) / (NOSE - TAIL) * w, Y = m => y + (YT - m) / (YT - YB) * h, u = w / (NOSE - TAIL);
       g.save(); g.beginPath(); g.rect(x, y - 4, w + 8, h + 8); g.clip();
       const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#16264f'); gr.addColorStop(0.5, NAVY); gr.addColorStop(1, DEEP); g.fillStyle = gr; g.fillRect(x, y - 4, w + 8, h + 8);
       // three thin lines from the nose to the tail, rising
@@ -56,29 +55,20 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   }
 
   // ---------------------------------------------------------------- the shape
-  let V, I; const PAINT = 0, GLOSS = 1, MATTE = 2, DARK = rgb('#0b0d12'), NAVY = rgb('#101c3d'), GOLD = rgb('#f8b414'), STEEL = rgb('#8b929c');
-  // a sheet of points, [row][column], its normals from its neighbours, turned away from `from` (a point, or a function of the row)
-  function sheet(P, uv, mat, col, from) {
-    const n = P.length, m = P[0].length, o = V.length / 13, at = (i, j) => P[max(0, min(n - 1, i))][max(0, min(m - 1, j))];
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-      let a = sub(at(i + 1, j), at(i - 1, j)), b = sub(at(i, j + 1), at(i, j - 1)); if (len(a) < 1e-6) a = sub(at(i ? i - 1 : 1, j ? j - 1 : 1), at(i ? i - 1 : 1, j ? j : 0)); if (len(b) < 1e-6) b = sub(at(i ? i - 1 : 1, j + 1), at(i ? i - 1 : 1, j - 1));
-      let N = cross(a, b); N = len(N) > 1e-9 ? norm(N) : norm(sub(P[i][j], typeof from === 'function' ? from(i) : from)); if (dot(N, sub(P[i][j], typeof from === 'function' ? from(i) : from)) < 0) N = mul(N, -1);
-      const [u, v] = uv ? uv(i, j, P[i][j]) : [0, 0]; V.push(...P[i][j], ...N, u, v, mat, 0, ...col);
-    }
-    for (let i = 1; i < n; i++) for (let j = 1; j < m; j++) { const k = o + i * m + j; I.push(k - m - 1, k - m, k - 1, k - 1, k - m, k); }
-  }
-  const ball = (c, r, mat, col, n = 10, m = 16) => sheet(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => { const a = i / n * PI, b = j / m * 2 * PI; return [c[0] + r[0] * sin(a) * cos(b), c[1] + r[1] * sin(a) * sin(b), c[2] + r[2] * cos(a)]; })), null, mat, col, c);
+  let M; const PAINT = 0, GLOSS = 1, MATTE = 2, DARK = rgb('#0b0d12'), NAVY = rgb('#101c3d'), GOLD = rgb('#f8b414'), STEEL = rgb('#8b929c');
+  const sheet = (...a) => M.sheet(...a), { grid } = Kit;
+  const ball = (c, r, mat, col, n = 10, m = 16) => sheet(grid(n, m, (s, t) => { const a = s * PI, b = t * 2 * PI; return [c[0] + r[0] * sin(a) * cos(b), c[1] + r[1] * sin(a) * sin(b), c[2] + r[2] * cos(a)]; }), mat, col, c);
   const inTex = (q, u, v) => [(q[0] + q[2] * u) / TW, (q[1] + q[3] * v) / TH];
   // the body along its length: z, half its width, up and down from its middle, how square
   const RING = [[3.08, 0.16, 0.16, 0.17, 2], [3.07, 0.33, 0.30, 0.32, 2.2], [2.98, 0.42, 0.36, 0.39, 2.3], [2.7, 0.49, 0.41, 0.46, 2.4], [2.2, 0.525, 0.44, 0.52, 2.5], [1.5, 0.53, 0.455, 0.57, 2.5], [0.7, 0.52, 0.47, 0.59, 2.5], [-0.1, 0.49, 0.48, 0.57, 2.5], [-0.8, 0.45, 0.48, 0.53, 2.4], [-1.5, 0.37, 0.45, 0.46, 2.3], [-2.2, 0.27, 0.38, 0.36, 2.2], [-2.9, 0.165, 0.29, 0.26, 2], [-3.45, 0.085, 0.21, 0.17, 2], [-3.7, 0.02, 0.15, 0.10, 2]];
   function body() {
     for (const s of [1, -1]) sheet(RING.map(([z, w, up, dn, e]) => Array.from({ length: 15 }, (_, j) => { const a = j / 14 * PI, c = cos(a), q = sin(a); return [s * w * pow(q, 2 / e), (c > 0 ? up : dn) * sign(c) * pow(abs(c), 2 / e), z]; })),
-      (i, j, p) => { const q = SIDE[s > 0 ? 0 : 1], k = (p[2] - TAIL) / (NOSE - TAIL); return inTex(q, s > 0 ? k : 1 - k, sat((YT - p[1]) / (YT - YB))); }, PAINT, [1, 1, 1], i => [0, 0, RING[i][0]]);
+      PAINT, [1, 1, 1], i => [0, 0, RING[i][0]], (i, j, p) => { const q = SIDE[s > 0 ? 0 : 1], k = (p[2] - TAIL) / (NOSE - TAIL); return inTex(q, s > 0 ? k : 1 - k, sat((YT - p[1]) / (YT - YB))); });
     // the spinner, and the two mouths that cool the engine
-    sheet(Array.from({ length: 9 }, (_, i) => Array.from({ length: 17 }, (_, j) => { const t = i / 8, r = 0.185 * Math.sqrt(1 - t * t), a = j / 16 * 2 * PI; return [PROP[0] + r * cos(a), PROP[1] + r * sin(a), 3.06 + 0.5 * t]; })), null, GLOSS, GOLD, [0, 0, 3.0]);
+    sheet(grid(8, 16, (t, u) => { const r = 0.185 * Math.sqrt(1 - t * t), a = u * 2 * PI; return [PROP[0] + r * cos(a), PROP[1] + r * sin(a), 3.06 + 0.5 * t]; }), GLOSS, GOLD, [0, 0, 3.0]);
     for (const s of [-1, 1]) ball([s * 0.265, 0.04, 3.05], [0.075, 0.10, 0.04], MATTE, DARK, 6, 12); ball([0, -0.28, 2.98], [0.13, 0.055, 0.07], MATTE, DARK, 6, 12);
     // where the skier sits: a dark hole in the back with a rim round it
-    const hole = (k, y, mat, col) => sheet([0, 1].map(i => Array.from({ length: 25 }, (_, j) => { const a = j / 24 * 2 * PI, r = i ? k : 0; return [0.30 * r * cos(a), y - 0.06 * pow(r * abs(cos(a)), 2), -0.74 + 0.60 * r * sin(a)]; })), null, mat, col, [0, 0, -0.74]);
+    const hole = (k, y, mat, col) => sheet(grid(1, 24, (t, u) => { const a = u * 2 * PI, r = t * k; return [0.30 * r * cos(a), y - 0.06 * pow(r * abs(cos(a)), 2), -0.74 + 0.60 * r * sin(a)]; }), mat, col, [0, 0, -0.74]);
     hole(1.10, 0.492, GLOSS, STEEL); hole(1, 0.500, MATTE, DARK);
     // the windscreen's frame and the fairing behind the pilot's head
     ball([0, 0.46, -0.02], [0.27, 0.24, 0.16], GLOSS, NAVY, 8, 16);
@@ -91,7 +81,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     const st = []; for (let i = 0; i <= n; i++) st.push(i / n * 0.94); for (const k of [0.965, 0.983, 0.995, 1]) st.push(k);
     const at = t => { const e = t > 0.94 ? Math.sqrt(max(0, 1 - sq((t - 0.94) / 0.06))) : 1, c = lerp(root[2], tip[2], t), k = 0.55 + 0.45 * e; return { o: [0, 1, 2].map(i => lerp(root[i === 2 ? 3 : i], tip[i === 2 ? 3 : i], t)), c: c * k, z0: lerp(root[3], tip[3], t) - c * (1 - k) * 0.35, th: thick * c * max(0.02, e) }; };
     const C = Array.from({ length: 15 }, (_, j) => 0.5 - 0.5 * cos(j / 14 * PI)), half = x => 5 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x * x * x - 0.1036 * x * x * x * x);
-    for (const f of [1, -1]) sheet(st.map(t => { const a = at(t); return C.map(c => { const h = half(c) * a.th * f; return root[4] ? [s * 0 + h, a.o[1], a.z0 - c * a.c] : [s * a.o[0], a.o[1] + h, a.z0 - c * a.c]; }); }), (i, j) => uvOf(st[i], C[j], f), PAINT, [1, 1, 1], i => { const a = at(st[i]), m = C[7] * a.c; return root[4] ? [0, a.o[1], a.z0 - m] : [s * a.o[0], a.o[1], a.z0 - m]; });
+    for (const f of [1, -1]) sheet(st.map(t => { const a = at(t); return C.map(c => { const h = half(c) * a.th * f; return root[4] ? [h, a.o[1], a.z0 - c * a.c] : [s * a.o[0], a.o[1] + h, a.z0 - c * a.c]; }); }), PAINT, [1, 1, 1], i => { const a = at(st[i]), m = C[7] * a.c; return root[4] ? [0, a.o[1], a.z0 - m] : [s * a.o[0], a.o[1], a.z0 - m]; }, (i, j) => uvOf(st[i], C[j], f));
   }
   const sq = x => x * x;
   function surfaces() {
@@ -101,19 +91,15 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     wing(1, [0, 0.05, 1.12, -2.45, 1], [0, 1.42, 0.60, -3.02, 1], 0.09, 8, (t, c) => inTex(FIN, 1 - c, 1 - t));
     // its legs
     for (const s of [-1, 1]) {
-      const a = [s * 0.26, -0.50, 1.05], b = [s * 1.02, -1.22, 1.0]; sheet([0, 0.5, 1].map(t => Array.from({ length: 9 }, (_, j) => { const q = j / 8 * 2 * PI, c = v3.lerp(a, b, t), w = lerp(0.15, 0.075, t); return [c[0] + 0.02 * cos(q) * s, c[1] + 0.02 * cos(q), c[2] + w * sin(q)]; })), null, GLOSS, NAVY, i => v3.lerp(a, b, i / 2));
+      const a = [s * 0.26, -0.50, 1.05], b = [s * 1.02, -1.22, 1.0]; sheet(grid(2, 8, (t, u) => { const q = u * 2 * PI, c = v3.lerp(a, b, t), w = lerp(0.15, 0.075, t); return [c[0] + 0.02 * cos(q) * s, c[1] + 0.02 * cos(q), c[2] + w * sin(q)]; }), GLOSS, NAVY, i => v3.lerp(a, b, i / 2));
       ball([s * 1.03, -1.30, 0.90], [0.10, 0.15, 0.42], GLOSS, GOLD); ball([s * 1.03, -1.42, 1.0], [0.055, 0.15, 0.15], MATTE, DARK, 8, 12);
     }
     ball([0, -0.24, -3.45], [0.035, 0.085, 0.085], MATTE, DARK, 6, 10);
   }
-  function glass() { sheet(Array.from({ length: 13 }, (_, i) => Array.from({ length: 17 }, (_, j) => { const a = i / 12 * PI, b = j / 16 * PI, z = cos(a), r = pow(sin(a), 0.8); return [0.37 * r * cos(b), 0.42 + 0.56 * r * sin(b) * (z > 0 ? 1 - 0.25 * z : 1), 0.72 + 0.82 * z]; })), null, GLOSS, [1, 1, 1], [0, 0.42, 0.7]); }
+  const glass = () => sheet(grid(12, 16, (s, t) => { const a = s * PI, b = t * PI, z = cos(a), r = pow(sin(a), 0.8); return [0.37 * r * cos(b), 0.42 + 0.56 * r * sin(b) * (z > 0 ? 1 - 0.25 * z : 1), 0.72 + 0.82 * z]; }), GLOSS, [1, 1, 1], [0, 0.42, 0.7]);
 
   // ---------------------------------------------------------------- how it is drawn
-  const ATT = { attrs: [['pos', 'vec3f'], ['nrm', 'vec3f'], ['uv', 'vec4f'], ['col', 'vec3f']] }, UNI = { X: 'vec4f', Y: 'vec4f', Z: 'vec4f', O: 'vec4f' };
-  const PLACE = `let wp: vec3f = M.O.xyz + M.X.xyz * a.pos.x + M.Y.xyz * a.pos.y + M.Z.xyz * a.pos.z; `;
-  const VS = `fn vert(a: VIn) -> VOut { var v: VOut; ${PLACE} v.nrm = M.X.xyz * a.nrm.x + M.Y.xyz * a.nrm.y + M.Z.xyz * a.nrm.z; v.uv = a.uv; v.col = a.col; v.wp = wp; v.clip = U.viewProj * vec4f(wp, 1.0); return v; }`;
-  // what a polished thing up here shows: the sky over it, the snow under it
-  const MIRROR = `fn mirror(q: vec3f) -> vec3f { let s: vec3f = skyLut(normalize(vec3f(q.x, max(q.y, 0.02) + 0.03, q.z))); let g: vec3f = (U.sunCol.rgb * (0.30 * saturate(U.sunDir.y * 2.0)) + U.ambSky.rgb) * vec3f(0.62, 0.66, 0.72); return mix(g, s, smoothstep(-0.16, 0.08, q.y)); }`;
+  const UNI = Kit.FRAME, MIRROR = Kit.mirror(0.30, [0.62, 0.66, 0.72], -0.16, 0.08);
   const FS = `${MIRROR}
   fn frag(v: VOut) -> FOut { var o: FOut;
     let pic: vec3f = tex(tPaint, v.uv.xy).rgb; let toC: vec3f = U.camPos.xyz - v.wp; let E: vec3f = normalize(toC); let L: vec3f = U.sunDir.xyz;
@@ -142,19 +128,19 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     let al: f32 = v.k.y * pow(saturate(1.0 - e * e), 1.15) * smoothstep(0.02, 0.62, n + 0.35 * (1.0 - e)); let V0: vec3f = normalize(v.wp - U.camPos.xyz); let f: f32 = 0.55 + 1.1 * hg(dot(V0, U.sunDir.xyz), 0.5);
     let col: vec3f = vec3f(0.95) * (U.sunCol.rgb * 1.0 * f + U.ambSky.rgb * 1.5 + U.ambGnd.rgb * 0.7); o.color = vec4f(applyFog(col, v.wp) * al, al); return o; }`;
 
-  let gfx, ready = false, making = null, vb, ib, n0, n1, qb, qi, sb, si, pic, pBody, pSh, pGlass, pProp, pSmoke; const TR = 110, SV = new Float32Array(TR * 2 * 10), trail = []; let trT = 0, run = 0, spin = 0, inn = 0;
+  let gfx, ready = false, making = null, asked = false, vb, ib, n0, n1, qb, qi, sb, si, pic, pBody, pSh, pGlass, pProp, pSmoke; const TR = 110, SV = new Float32Array(TR * 2 * 10), trail = []; let trT = 0, run = 0, spin = 0, inn = 0;
   A.build = () => making || (making = (async () => {
-    gfx = App.gfx; V = []; I = []; body(); surfaces(); n0 = I.length; glass(); n1 = I.length - n0; A.tris = I.length / 3;
-    vb = gfx.buffer(new Float32Array(V), 'vertex'); ib = gfx.buffer(new Uint32Array(I), 'index'); V = I = null; qb = gfx.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 'vertex'); qi = gfx.buffer(new Uint32Array([0, 1, 2, 2, 1, 3]), 'index');
+    gfx = App.gfx; M = Kit.mesh(); body(); surfaces(); n0 = M.I.length; glass(); n1 = M.I.length - n0; ({ vb, ib } = M.upload(gfx)); M = null;
+    qb = gfx.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 'vertex'); qi = gfx.buffer(new Uint32Array([0, 1, 2, 2, 1, 3]), 'index');
     const J = []; for (let i = 1; i < TR; i++) { const o = i * 2; J.push(o - 2, o - 1, o, o, o - 1, o + 1); } sb = gfx.buffer(SV, 'vertex', true); si = gfx.buffer(new Uint32Array(J), 'index');
     pic = gfx.texture({ w: TW, h: TH, format: 'rgba8', data: paint(), filter: 'linear', wrap: 'clamp', mips: true }); gfx.genMips(pic);
-    const lib = [SL.common, SL.hash, SL.fog], vary = { wp: 'vec3f', nrm: 'vec3f', uv: 'vec4f', col: 'vec3f' }, over = { cull: 'none', blend: 'premul', depthWrite: false, depthFunc: 'lequal' };
-    pBody = gfx.pipeline({ name: 'avioneta', lib: [...lib, SL.shadow], cull: 'none', buffers: [ATT], varyings: vary, uniforms: UNI, textures: { tPaint: '2d', tShadow: 'shadow', tSky: '2d' }, vs: VS, fs: FS });
-    pSh = gfx.pipeline({ name: 'avionetaSombra', lib: [SL.common], buffers: [ATT], colorFormat: null, cull: 'none', depthBias: 2, depthBiasSlope: 2.5, varyings: {}, uniforms: UNI, textures: {}, fs: null, vs: `fn vert(a: VIn) -> VOut { var v: VOut; ${PLACE} v.clip = U.shadowVP * vec4f(wp, 1.0); return v; }` });
-    pGlass = gfx.pipeline(Object.assign({ name: 'avionetaCristal', lib, buffers: [ATT], varyings: vary, uniforms: UNI, textures: { tSky: '2d' }, vs: VS, fs: GLASS_FS }, over));
-    pProp = gfx.pipeline(Object.assign({ name: 'avionetaHelice', lib, buffers: [{ attrs: [['q', 'vec2f']] }], varyings: { wp: 'vec3f', k: 'vec4f' }, uniforms: UNI, textures: { tSky: '2d' }, vs: PROP_VS, fs: PROP_FS }, over));
-    pSmoke = gfx.pipeline(Object.assign({ name: 'avionetaHumo', lib: [...lib, SL.noise], buffers: [{ attrs: [['c', 'vec3f'], ['d', 'vec3f'], ['k', 'vec4f']] }], varyings: { wp: 'vec3f', k: 'vec4f' }, uniforms: UNI, textures: { tSky: '2d' }, vs: SMOKE_VS, fs: SMOKE_FS }, over));
-    for (const p of [pBody, pSh, pGlass, pProp, pSmoke]) if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(p); else gfx.finishPipeline(p);
+    const lib = [SL.common, SL.hash, SL.fog], solid = { buffers: [Kit.ATT], varyings: Kit.VARY, uniforms: UNI, vs: Kit.VS }, over = { cull: 'none', blend: 'premul', depthWrite: false, depthFunc: 'lequal' };
+    pBody = gfx.pipeline({ name: 'avioneta', lib: [...lib, SL.shadow], cull: 'none', ...solid, textures: { tPaint: '2d', tShadow: 'shadow', tSky: '2d' }, fs: FS });
+    pSh = gfx.pipeline(Kit.shadow('avionetaSombra', Kit.PLACE, UNI));
+    pGlass = gfx.pipeline({ name: 'avionetaCristal', lib, ...solid, ...over, textures: { tSky: '2d' }, fs: GLASS_FS });
+    pProp = gfx.pipeline({ name: 'avionetaHelice', lib, ...over, buffers: [{ attrs: [['q', 'vec2f']] }], varyings: { wp: 'vec3f', k: 'vec4f' }, uniforms: UNI, textures: { tSky: '2d' }, vs: PROP_VS, fs: PROP_FS });
+    pSmoke = gfx.pipeline({ name: 'avionetaHumo', lib: [...lib, SL.noise], ...over, buffers: [{ attrs: [['c', 'vec3f'], ['d', 'vec3f'], ['k', 'vec4f']] }], varyings: { wp: 'vec3f', k: 'vec4f' }, uniforms: UNI, textures: { tSky: '2d' }, vs: SMOKE_VS, fs: SMOKE_FS });
+    await Kit.pipes(gfx, pBody, pSh, pGlass, pProp, pSmoke);
     Render.passes.opaque.push(r => { if (A.on) gfx.draw(pBody, { u: frame(r), tex: { tPaint: pic, tShadow: r.shadowTex, tSky: Sky.lut }, vb: [vb], ib, count: n0 }); });
     Render.passes.shadow.push(r => { if (A.on) gfx.draw(pSh, { u: frame(r), vb: [vb], ib, count: n0 }); });
     Render.passes.transparent.push(over_);
@@ -198,10 +184,8 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     snd.end = 0; const vr = was.d && dt > 0 ? clamp((d - was.d) / dt, -90, 90) : 0; was.d = d; was.f = damp(was.f == null ? 1 : was.f, 340 / (340 + vr), 8, dt);
     for (const [o, k] of snd.os) o.frequency.setTargetAtTime(96 * k * was.f, t, 0.03); snd.lp.frequency.setTargetAtTime(420 + 2600 / (1 + d / 14), t, 0.05); snd.g.gain.setTargetAtTime(0.34 / (1 + pow(d / 22, 1.6)) * smooth(0, 0.5, A.t), t, 0.05); if (snd.pan.pan) snd.pan.pan.setTargetAtTime(clamp(dot(q, c.right) / d, -1, 1) * 0.7, t, 0.05);
   }
-  // (the picture streaks as if all of it stood still (09_post.js, Post.others): told how far the machine went since the last frame, it stays sharp)
-  const last = [0, 0, 0]; let had = false; A.blur = { c: [0, 0, 0], r: 3.7, m: [0, 0, 0] };
+  const blur = Kit.moves(3.7);
   App.onTick.push(dt => {
-    if (App.ready && !making && R.active && App.gfx) A.build(); A.t = A.on ? A.t + dt : 0; hum(dt);
-    const o = Render.origin, b = A.blur, k = Post.others.indexOf(b); if (A.on) { for (let i = 0; i < 3; i++) { b.c[i] = A.p[i] - o[i]; b.m[i] = had ? A.p[i] - last[i] : 0; last[i] = A.p[i]; } if (k < 0) Post.others.push(b); } else if (k >= 0) Post.others.splice(k, 1); had = A.on;
+    if (!asked && App.ready && R.active) { asked = true; Kit.later(A.build); } A.t = A.on ? A.t + dt : 0; hum(dt); blur(A.on && A.p);          // (made in a quiet moment, before anybody flies)
   });
 })();

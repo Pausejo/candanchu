@@ -185,7 +185,7 @@ const Terrain = (() => {
       uniforms: Object.assign({ lv: 'vec4f', tc: 'vec4f', p: 'vec4f', pt: 'vec4f', pk: 'vec4f', alp: 'vec4f', tk: 'vec4f', tb: 'vec4f', sa0: 'vec4f', sa1: 'vec4f', sa2: 'vec4f', sb0: 'vec4f', sb1: 'vec4f', sb2: 'vec4f', la0: 'vec4f', la1: 'vec4f', lb0: 'vec4f', lb1: 'vec4f' }, SnowLook.uniformNames()),
       textures: { tH: 'fetch', tHc: 'fetch', tN: '2d', tNc: '2d', tS: '2d', tSc: '2d', tSnow: '2d', tSnowF: '2d', tNoise: '2d', tDetail: '2d', tShadow: 'shadow', tSky: '2d', tSunTau: '2d', tTrk: '2d', tTrkL: '2d', tTrkF: '2d' },
       // (snw: the lie of the run here, for the kinds of snow of Variants 'snowr' b: 04b_snow.js)
-      vs: TERRAIN_PATCH_VS + SNOW_VS_SSL + `fn vert(a: VIn) -> VOut { var v: VOut; var t: TerrV; if (M.p.y < -0.5) { t = patchVertex(a.ij); } else { t = terrainVertex(a.ij); } v.wp = t.wp; v.uvn = t.uvn; v.misc = vec4f(t.al, t.dy, 0.0, 0.0); v.snw = vec4f(0.0, 40.0, 0.0, 0.0); if (M.sn.z > 0.5) { v.snw = snowCourse(t.wp); } v.clip = U.viewProj * vec4f(t.wp, 1.0); return v; }`,
+      vs: TERRAIN_PATCH_VS + SNOW_VS_SSL + `fn vert(a: VIn) -> VOut { var v: VOut; var t: TerrV; if (M.p.y < -0.5) { t = patchVertex(a.ij); } else { t = terrainVertex(a.ij); } v.wp = t.wp; v.uvn = t.uvn; v.misc = vec4f(t.al, t.dy, 0.0, 0.0); v.snw = vec4f(0.0, 40.0, 0.0, 0.0); if (M.sn.z > 0.5 && M.sg.w < 1.5) { v.snw = snowCourse(t.wp); } v.clip = U.viewProj * vec4f(t.wp, 1.0); return v; }`,
       fs: SNOW_SSL + TERRAIN_FS.replace(/SUNK/g, (Math.round(9 * sunX / (sunZ || -1)) / 9).toFixed(6)),
     };
     pipe = gfx.pipeline(desc);
