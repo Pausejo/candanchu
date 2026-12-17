@@ -367,6 +367,8 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 .fa-only { display: none !important; } #app.fa .fa-only { display: revert !important; } #app.fa .nofa { display: none !important; }
 #steer .o { left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; }
 #steer .a, #steer .b { top: -7px; width: 1px; height: 14px; } #steer .a { left: calc(var(--c) * -1); } #steer .b { left: var(--c); }
+/* (at the mouse there is no finger to show where it is: a little brighter, and edged, to be read on white snow) */
+#steer.hand { filter: drop-shadow(0 0 1px rgba(5, 8, 13, .85)) drop-shadow(0 0 3px rgba(5, 8, 13, .6)); } #steer.hand i { background: rgba(244, 247, 251, .95); }
 #steer.over .l, #steer.over.neg .a, #steer.over:not(.neg) .b { background: var(--sun); }
 /* ---- a run set down (the pause key or glyph, a call, another window): the picture waits under a shade and the way back is a word.
    The same page says so when the picture itself is lost (the graphics device taken away): then the whole of it is the button */
@@ -669,7 +671,7 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
       <section data-sec="share"></section>
       <section data-sec="keys"><h4>CONTROLS · 操作说明</h4>
         <div class="keys2 desk-only">
-          <div class="keys"><b>← →　A D</b><span>转弯（按久了会切雪）</span><b>空格</b><span>跳，按住蓄力</span><b class="nofa">↓　S</b><span class="nofa">压低加速，慢的时候撑杖</span><b class="fa-only">↓　S</b><span class="fa-only">刹车：板子横过来停住；停住后再按住，往后退</span><b class="fa-only">↑　W</b><span class="fa-only">前进：慢的时候撑杖，也能上坡；快的时候压低加速</span><b class="fa-only">Shift</b><span class="fa-only">压低加速；转弯时按住，压刃拐得更急</span><b>鼠标　C</b><span>看四周，和滑行方向无关 · 镜头回到身后</span></div>
+          <div class="keys"><b>← →　A D</b><span>转弯（按久了会切雪）</span><b>空格</b><span>跳，按住蓄力</span><b class="nofa">↓　S</b><span class="nofa">压低加速，慢的时候撑杖</span><b class="fa-only">↓　S</b><span class="fa-only">刹车：板子横过来停住；停住后再按住，往后退</span><b class="fa-only">↑　W</b><span class="fa-only">前进：慢的时候撑杖，也能上坡；快的时候压低加速</span><b class="fa-only">Shift</b><span class="fa-only">压低加速；转弯时按住，压刃拐得更急</span><b>鼠标　C</b><span>移动滑行（左右转弯，上前进，下刹车），左键跳，按住右键看四周 · 镜头回到身后</span></div>
           <div class="keys"><b>V</b><span>换视角</span><b>M　F</b><span>静音 · 全屏</span><b>Esc　H</b><span>菜单 · 这一页</span></div>
           <div class="keys dev-only"><b>T　X</b><span>换时间 · 换天气</span><b>Y</b><span>延时（一天快着走）</span><b>N</b><span>下一种路段</span><b>G　P</b><span>叫出动物 · 航班</span><b>R</b><span>换一座山</span><b>`</b><span>版本对比</span></div>
         </div>

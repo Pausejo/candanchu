@@ -217,7 +217,7 @@ const UI = (() => {
     const hh = U.hh, framed = U.framed, fa = faOn(); el.app.classList.toggle('fa', fa);
     /*native{*/if (self.COLD_SMOKE?.spatial) { el.how.textContent = T('选择沉浸模式，或按手柄 Y 进入 · A 出发 / 起跳 · RT 加速') + ' · ' + T('LB / RB 换视角 · X 拍照'); return; }
     /*}native*/if (!hh) {
-      el.how.textContent = T(fa ? '← → 转弯 · ↑ 前进（也能上坡） · ↓ 刹车 · 空格 跳 · 鼠标 看四周' : '← → 或 A D 转弯 · 空格 跳 · ↓ 或 S 加速');
+      el.how.textContent = T(fa ? '鼠标 滑行 · 左键 跳 · 右键 看四周 · 也可用方向键和空格' : '← → 或 A D 转弯 · 空格 跳 · ↓ 或 S 加速');
       return;
     }
     // (where the phone can steer: the page's tilt outside a frame, or the 小工具's gyroscope once it reports, Input.onTiltOn)
@@ -283,7 +283,7 @@ const UI = (() => {
     U.hintKind = kind; el.hint.className = kind + ' on';
     el.hintT.textContent = T(kind === 'tilt' ? '像握方向盘一样倾斜手机' : kind === 'drag' ? '按住屏幕，左右拖动' : kind === 'pace' ? '连着转弯，把雪扬起来'
       : kind === 'fa2' ? '左手往上推：前进，也能上坡 · 往下推：刹车'
-      : kind === 'moves' ? (U.hh ? '按住「跳」蓄力，松开起跳' : faOn() ? '↑ 前进 · ↓ 刹车 · 空格 跳 · C 镜头回正' : '空格 跳（按住蓄力） · ↓ 加速') : '← →  或  A D  转弯');
+      : kind === 'moves' ? (U.hh ? '按住「跳」蓄力，松开起跳' : faOn() ? '鼠标往上 前进 · 往下 刹车 · 左键 跳 · 右键 看四周' : '空格 跳（按住蓄力） · ↓ 加速') : faOn() && !U.hh ? '移动鼠标 或 ← → 转弯' : '← →  或  A D  转弯');
   }
   // per displayed frame
   U.frame = function (dt) {
@@ -1064,11 +1064,12 @@ const UI = (() => {
     for (const h of held) { if (h.drop) { h.drop = false; h.set(false); } else h.seen = true; }
     // the steering finger: from where it came down to where it is (no further than full lock: past that nothing more happens), and whether
     // it is past the carve. The two numbers are Input's lock distance and the game's carve range (0.72 of full lock)
+    // (d.hand: the mouse with its pointer taken, 99ze_control.js. There is no finger to draw it under, so it stands where that puts it)
     { const d = U.state === 'run' && !hold ? Input.drag : null;
       if (U.hh && el.cross) crossFrame(d && gy.id === d.id ? d : null);
-      else if (d && gy.id === d.id) {
+      else if (d && (d.hand || gy.id === d.id)) {
         const L = Math.min(View.w || innerWidth, (View.h || innerHeight) * 1.4, 900) * 0.2, c = L * 0.72, dx = clamp(d.x - d.x0, -L, L), over = Math.abs(dx) > c, neg = dx < 0;
-        if (!gy.on) { gy.on = true; el.steer.style.transform = 'translate(' + d.x0.toFixed(1) + 'px, ' + gy.y.toFixed(1) + 'px)'; el.steer.style.setProperty('--c', c.toFixed(1) + 'px'); el.steer.classList.add('on'); }
+        if (!gy.on) { gy.on = true; el.steer.style.transform = 'translate(' + d.x0.toFixed(1) + 'px, ' + (d.hand ? d.y0 : gy.y).toFixed(1) + 'px)'; el.steer.style.setProperty('--c', c.toFixed(1) + 'px'); el.steer.classList.toggle('hand', !!d.hand); el.steer.classList.add('on'); }
         el.steer.firstElementChild.style.transform = 'scaleX(' + dx.toFixed(1) + ')';
         if (faOn() && el.steerV) el.steerV.style.transform = 'scaleY(' + clamp(d.y - d.y0, -L, L).toFixed(1) + ')';
         if (over !== gy.over) { gy.over = over; el.steer.classList.toggle('over', over); } if (neg !== gy.neg) { gy.neg = neg; el.steer.classList.toggle('neg', neg); }
