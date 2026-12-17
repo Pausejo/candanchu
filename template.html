@@ -581,6 +581,11 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 #ph-card #ph-save { background: var(--sun); color: #1b1408; box-shadow: none; }
 #ph-card p { margin: 0; font-size: 11px; letter-spacing: .14em; color: var(--faint); }
 #menu nav #m-photo { color: var(--snow); }
+/* (the title's three buttons one under the other, as wide as each other: the start, the mountains, the settings. Last, over the rows set further up) */
+#app.mb .cta .act, #app.mb.vbtn.short:not(.desk) .cta .act { grid-template-columns: 1fr; width: clamp(220px, 34vmin, 300px); gap: clamp(13px, 2vmin, 18px); }
+#app.mb .cta .more, #app.mb:not(.desk) .cta .more, #app.mb.vbtn.wide.short:not(.desk) .cta .more, #app.mb.vbtn.wide:not(.desk) .cta .more { flex-direction: column; gap: clamp(8px, 1.4vmin, 12px); }
+#app.mb .cta .more button, #app.mb:not(.desk) .cta .more button, #app.mb.vbtn.short:not(.desk) .cta .more button { flex: none; width: 100%; }
+#app.mb:not(.desk) .cta .more button, #app.mb.vbtn.short:not(.desk) .cta .more button { height: 40px; }
 </style>
 <div id="app">
   <canvas id="view"></canvas>
@@ -671,7 +676,7 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
         <div class="keys hand-only"><b>左手 左右推</b><span>转弯。屏幕上任意处按住都行，推得越远转得越急</span><b class="fa-only">左手 往上推</b><span class="fa-only">前进：慢的时候撑杖，也能上坡；快的时候压低加速</span><b class="fa-only">左手 往下推</b><span class="fa-only">刹车：板子横过来停住；停住后再按住，往后退</span><b class="fa-only">斜着推</b><span class="fa-only">转弯和前进 / 刹车一起</span><b>倾斜手机</b><span>像方向盘一样左右倾也能转弯，可以和左手一起用</span><b>跳</b><span>按住蓄力，松开起跳</span><b>加速</b><span>按住压低，慢的时候自动撑杖</span><b>机位</b><span>换视角</span><b>两指拖动</b><span>环顾四周</span></div>
         <p class="note desk-only">Shift + 字母 往回切换。</p>
         <p class="note">暂停菜单里点「拍照」：时间全部停住，界面收起，自由移动镜头取景，再按快门存图。</p></section>
-      <section data-sec="opt"><h4>SETTINGS · 设置<kbd>M</kbd><kbd>F</kbd></h4><div class="chips opts"><button type="button" id="o-snd" aria-pressed="true">声音 开</button><button type="button" id="o-fs" aria-pressed="false">全屏</button><button type="button" id="o-lang" lang="en">English</button><button type="button" id="o-q">画质 自动</button></div>
+      <section data-sec="opt"><h4>SETTINGS · 设置<kbd>M</kbd><kbd>F</kbd></h4><div class="chips opts"><button type="button" id="o-snd" aria-pressed="true">声音 开</button><button type="button" id="o-fs" aria-pressed="false">全屏</button><button type="button" id="o-q">画质 自动</button></div>
         <p class="note">画面和声音全部由代码实时生成，戴上耳机更好。</p><div class="gap"></div><h4>GEAR · 滑具</h4><div class="chips" id="sw-gear"><button type="button" data-gear="a">双板</button><button type="button" data-gear="b">单板</button></div></section>
       <section class="dev-only" data-sec="vers"><div class="vhead"><h4>VERSIONS · 版本对比<kbd>`</kbd></h4><span class="note">给验收用，不是游戏的一部分 · 小圆点是推荐的版本</span><button type="button" class="pill vreset" id="sw-vreset" data-vreset="1">恢复推荐</button></div>
         <div class="vgrid" id="sw-vrows"></div></section>

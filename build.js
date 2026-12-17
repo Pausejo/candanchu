@@ -11,7 +11,10 @@ function stripNative(src) {
   if (out.includes('/*native{*/') || out.includes('/*}native*/')) throw new Error('unbalanced /*native{*/ markers');
   return { out, n: open };
 }
-const files = fs.readdirSync(srcDir).filter(f => f.endsWith('.js')).sort();
+// (the web page has no 挑战, its rings, its replay and its route card, and no 一起滑, skiing with others over the network. Take a name out of the list and it is
+// back. The iOS and visionOS players still carry them, ios/build-resources.sh)
+const SKIP = new Set(['92_rings.js', '93_replay.js', '94_routecard.js', '99b_net.js']);
+const files = fs.readdirSync(srcDir).filter(f => f.endsWith('.js') && !SKIP.has(f)).sort();
 let js = '';
 for (const f of files) js += '\n// ===== ' + f + ' =====\n' + fs.readFileSync(path.join(srcDir, f), 'utf8');
 const stripped = stripNative(js);
@@ -32,6 +35,7 @@ let tpl = fs.readFileSync(path.join(root, 'template.html'), 'utf8');
 {
   const fd = path.join(root, 'xhs', 'fonts');
   const css = fs.readFileSync(path.join(fd, 'fonts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\/\s*/g, '')
+    .replace(/@font-face\s*\{[^}]*Noto Serif SC[^}]*\}\s*/g, '')          // (English only: the Chinese face stays at home)
     .replace(/url\(\.\/([\w.-]+\.woff2)\)/g, (_, f) => 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(fd, f)).toString('base64') + ')');
   if (!tpl.includes('<style>')) throw new Error('template.html: no <style> to put the faces before');
   tpl = tpl.replace('<style>', () => '<style id="faces">' + css.trim() + '</style>\n<style>');

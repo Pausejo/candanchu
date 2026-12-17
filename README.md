@@ -36,7 +36,7 @@ What makes it unusual is what the repository **doesn't** contain:
 - A full day and night cycle with sun, moon, stars, nebula, aurora, a cloud sea and a far city, plus weather from clear skies to heavy snow. One real second is one minute on the mountain (a full day is 24 minutes, sunrise at 06:00 and sunset at 18:30), and the corner shows the time and the weather.
 - Snow that reacts: carved tracks, powder plumes and spray lit by the sun, falling snow and wind.
 - Synthesised sound and music that follow your speed, turns and time in the air.
-- Several camera views, a photo mode, and English or Chinese UI picked from your browser.
+- Several camera views, and a photo mode. (The web page is in English; the iOS and visionOS apps also have Chinese.)
 - Every mountain grows from a seed: share the `#seed-…` in the address bar and a friend gets the same mountain.
 - **Today's mountain** (今日之山): one mountain a day, the same for everyone, changing at midnight Beijing time. One tap on the title page or in the menu, or open the game with `#today`. Ski its first three stretches in one go from the top and your time is kept.
 - A quality setting (auto, high, balanced, smooth) in Settings, so mid-range phones stay smooth.

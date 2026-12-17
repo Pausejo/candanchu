@@ -152,6 +152,8 @@ const I18N = (() => {
     // 一起滑 test link does) starts in Chinese whatever the browser's language; the site itself still follows the browser)
     let t = null; try { t = norm(self.COLD_SMOKE && self.COLD_SMOKE.lang) || (location.protocol === 'file:' ? 'zh' : null); } catch (e) { }
     L.lang = q || s || t || browser(); }
+  // (the web page is in English only; the iOS and visionOS players keep both)
+  const ONLY = /*native{*/self.COLD_SMOKE ? null : /*}native*/'en'; if (ONLY) L.lang = ONLY;
   L.en = () => L.lang === 'en';
   // a string as shown: the English for it in English, itself otherwise (and itself when there is no English for it yet)
   L.t = s => { if (L.lang !== 'en' || s == null) return s; const k = String(s), e = EN[k]; if (e != null) return e; const tk = k.trim(); return EN[tk] != null ? k.replace(tk, EN[tk]) : k; };
@@ -176,7 +178,7 @@ const I18N = (() => {
   L.live = function (e, zh) { e.dataset.zh = zh; e.textContent = L.t(zh); if (!live.includes(e)) live.push(e); return e; };
   // the player's own pick (kept for next time); whoever shows words is told
   L.set = function (lang) {
-    lang = norm(lang); if (!lang || lang === L.lang) return; L.lang = lang;
+    lang = ONLY || norm(lang); if (!lang || lang === L.lang) return; L.lang = lang;
     try { localStorage.setItem(KEY, lang); } catch (e) { }
     L.apply(); for (const f of L.subs) try { f(lang); } catch (e) { console.warn(e); }
   };
