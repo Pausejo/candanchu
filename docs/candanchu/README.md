@@ -19,6 +19,7 @@ Abre http://localhost:8080/ y usa la montaña inicial. El juego incluye otras mo
 
 ## Esquiar
 
+- En la portada, encima del botón de empezar, se elige quién esquía: Jesús (anorak verde agua, casco blanco con cámara y gafas espejadas), Pablo (de negro) o Carlo (el atuendo original). Al elegir, la cámara da la vuelta para verlo de frente. La elección se recuerda en el navegador.
 - La salida está en Rey Juan Carlos, en el sector de Tuca Blanca. Gira con las flechas izquierda y derecha o A y D, también parado. Con arriba o W avanzas remando, incluso cuesta arriba, y a velocidad te agachas. Con abajo o S frenas y, si sigues pulsando ya parado, vas hacia atrás. Espacio salta. Mayús te agacha y, en un giro, clava los cantos.
 - El ratón esquía: a los lados gira, hacia arriba avanza y hacia abajo frena; unas líneas bajo los esquís enseñan cuánto. El botón izquierdo salta (mantenido, coge impulso; en vuelo abre el ala) y el derecho, pulsado, mira alrededor; al soltarlo la cámara vuelve sola a mirar hacia delante. C la devuelve al momento. Esc suelta el ratón y abre el menú.
 - La pista que aparece arriba es la línea más cercana a menos de 25 m. Las balizas son orientativas. No hay barreras entre pistas. Si no giras, la pendiente puede llevarte fuera del trazado.

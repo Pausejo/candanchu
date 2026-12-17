@@ -476,7 +476,8 @@ const Fpv = (() => {
 
   // ---- on the page: buffers, the bones as a texture (like the figure's), one pipeline, and the figure asked to leave its own arms out
   let gfx = null, vb = null, ib = null, boneTex = null, pipe = null, figTex = null, figData = null, hideTex = null, hideIb = null, hideCount = 0, hideFor = null, skiIb = null, skiCount = 0;
-  const RID = [[0, 0, 0, 0], [0, 0, 0, 0]], boneData = new Float32Array(4 * 16 * 4), hideData = new Float32Array(4 * 32 * 4), UNI = { tw: [0, 0, 0, 0], bend: [0, 0, 0, 0], ski: [0, 0, 0, 0], fx: [0, 0, 0, 0] };
+  const RID = [[0, 0, 0, 0], [0, 0, 0, 0]], boneData = new Float32Array(4 * 16 * 4), hideData = new Float32Array(4 * 32 * 4), UNI = { tw: [0, 0, 0, 0], bend: [0, 0, 0, 0], ski: [0, 0, 0, 0], fx: [0, 0, 0, 0], fit: [0, 0, 0, 0], grip: [0, 0, 0, 0], bar: [0, 0, 0, 0] };      // (fit, grip, bar: other clothes than the figure's own, 99zg_personajes.js: the shell's colour, the fingers' and the poles' handles', the fourth number 1 when they are worn)
+  F.wear = (shell, fingers, bar) => { const c = v => v ? [v[0], v[1], v[2], 1] : [0, 0, 0, 0]; UNI.fit = c(shell); UNI.grip = c(fingers); UNI.bar = c(bar); };
   const fail = e => { if (!F.dead) { F.dead = true; F.vis = false; F.err = e; try { console.error('fpv: first person falls back to the figure\'s own arms', e); } catch (_) { } } };
   // (the figure's triangles without skis, poles and gloves: the list it is drawn from while these stand in for them)
   // (on a snowboard, Variants 'ride' b: none of these is drawn. The figure's own board is; its head and arms are left out (GONE_B): looking down
@@ -601,6 +602,7 @@ fn frag(v: VOut) -> FOut {
     let tipk: f32 = fing * smoothstep(2.30, 2.62, ang);
     let shell: f32 = mix(back, smoothstep(0.0362, 0.0398, rad), fing) * (1.0 - tipk);
     alb = mix(vec3f(0.020, 0.020, 0.022), vec3f(0.046, 0.049, 0.057), shell) * (0.80 + 0.40 * grain.z);
+    alb = mix(alb, M.grip.rgb * (0.80 + 0.40 * grain.z), M.grip.w * fing);
     specS = mix(0.38, 0.06, shell); specP = mix(38.0, 24.0, shell); sheen = mix(0.10, 0.45, shell); cloth = shell * 0.8; gr = mix(0.55, 0.25, shell); snowy = mix(0.30, 0.75, shell); envS = mix(0.60, 0.12, shell);
     // the seam where the two meet, piped in the pale cloth: round the hand, and down both sides of every finger
     let sd0: f32 = mix(abs(v.mat.w - 0.17) * px / dmw, abs(rad - 0.0380), fing);
@@ -797,8 +799,8 @@ fn frag(v: VOut) -> FOut {
       const sh = shaders();
       pipe = gfx.pipeline({
         name: 'fpv', lib: [SL.common, SL.hash, SL.fog, SL.shadow, sh.lib], buffers: [{ attrs: [['pos', 'vec3f'], ['nrm', 'vec3f'], ['mat', 'vec4f'], ['bw', 'vec4f'], ['uv', 'vec4f']] }],
-        varyings: { wp: 'vec3f', nrm: 'vec3f', bp: 'vec3f', bn: 'vec3f', mat: 'vec4f', uv: 'vec4f' }, uniforms: { tw: 'vec4f', bend: 'vec4f', ski: 'vec4f', fx: 'vec4f' },
-        textures: { tBones: 'fetch', tDetail: '2d', tShadow: 'shadow', tSky: '2d' }, vs: sh.vs, fs: sh.fs,
+        varyings: { wp: 'vec3f', nrm: 'vec3f', bp: 'vec3f', bn: 'vec3f', mat: 'vec4f', uv: 'vec4f' }, uniforms: { tw: 'vec4f', bend: 'vec4f', ski: 'vec4f', fx: 'vec4f', fit: 'vec4f', grip: 'vec4f', bar: 'vec4f' },
+        textures: { tBones: 'fetch', tDetail: '2d', tShadow: 'shadow', tSky: '2d' }, vs: sh.vs, fs: sh.fs.replace(/\bORANGE\b(?!:)/g, 'mix(ORANGE, M.fit.rgb, M.fit.w)').replace(/\bGRIP\b(?!:)/g, 'mix(GRIP, M.bar.rgb, M.bar.w)'),
       });
       F.pipes = [pipe]; F.stats.initMs = performance.now() - t0;
       F.pipesReady = (async () => { if (gfx.finishPipelineAsync) await gfx.finishPipelineAsync(pipe); else gfx.finishPipeline(pipe); F.ready = true; })().catch(fail);
