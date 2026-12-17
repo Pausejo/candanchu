@@ -30,6 +30,8 @@ const SnowLook = (() => {
     U.sf[1] = S.on('snr2') ? 1 : 0; U.sf[0] = VS && VS.val.glint === 'a' ? 0 : 1; U.sg[0] = S.on('snr6') ? 1 : 0; U.sg[1] = S.on('snr4') ? 1 : 0; U.sg[3] = typeof Quality !== 'undefined' ? Quality.tier : 0; U.sg[2] = typeof Quality !== 'undefined' ? Quality.k('tsh') : 0;
     U.sn[2] = U.sg[0];
     if (!U.sg[0]) return U;
+    // (runs that go every way, 03y_resort.js: instead of one line down the mountain, the stretches nearest the lens, end to end, from x z to x z)
+    if (Course.runLines) { U.sn[2] = 2; Course.runLines(at[0], at[2], (i, s) => { const u = U['ct' + i]; if (!s) { u[0] = u[2] = 9e3; u[1] = u[3] = 9e3 + i; return; } u[0] = s[0] - origin[0]; u[1] = s[1] - origin[2]; u[2] = s[2] - origin[0]; u[3] = s[3] - origin[2]; }); return U; }
     // the table: from BACK m behind the camera on down the run (the run goes toward -z)
     const z0 = at[2] + S.BACK;
     U.sn[0] = z0 - origin[2]; U.sn[1] = -1 / S.DZ;
@@ -51,8 +53,25 @@ const SnowLook = (() => {
 })();
 
 // the run's lie at a point (render space), from the table: (x - centre of the run, half width, powder, ridge). Vertex stage
+// (or, with stretches, M.sn.z = 2: (how far to the right of the run's middle, -, which way right is))
 const SNOW_VS_SSL = `
+// (runs that go every way: how far p is from the stretch s, how far to its right, and which way that is)
+fn runSeg(p: vec2f, s: vec4f) -> vec4f {
+  let ab: vec2f = s.zw - s.xy; let l: f32 = max(length(ab), 0.001); let t: vec2f = ab / l; let q: vec2f = p - s.xy; let k: f32 = clamp(dot(q, t), 0.0, l);
+  let n: vec2f = vec2f(-t.y, t.x); return vec4f(length(q - t * k), dot(q, n), n);
+}
 fn snowCourse(wp: vec3f) -> vec4f {
+  if (M.sn.z > 1.5) {
+    var b: vec4f = vec4f(1.0e6, 0.0, 1.0, 0.0); var own: vec4f = vec4f(0.0); var sum: vec4f = vec4f(0.0);
+    if (length(wp.xz - U.camPos.xz) < 130.0) {
+${Array.from({ length: SnowLook.N }, (_, i) => `      { let c: vec4f = runSeg(wp.xz, M.ct${i}); if (c.x < b.x) { b = c; own = M.ct${i}; } }`).join('\n')}
+      // (where a run goes over into its own next stretch, end to start and nearly straight on, the two are mixed, so that the ribs bend and have no corner.
+      // Never with another run: their ribs cross at an angle, and mixed they curl up like the grain of wood. There each keeps its own, as two passes do)
+${Array.from({ length: SnowLook.N }, (_, i) => `      { let q: vec4f = M.ct${i}; let c: vec4f = runSeg(wp.xz, q); let next: f32 = min(1.0, step(length(q.xy - own.zw), 0.05) + step(length(q.zw - own.xy), 0.05) + step(length(q - own), 0.05)); let k: f32 = exp(-1.1 * (c.x - b.x)) * next * step(0.86, dot(c.zw, b.zw)) * step(abs(c.y - b.y), 1.5); sum += vec4f(k, c.y * k, c.zw * k); }`).join('\n')}
+      return vec4f(sum.y / max(sum.x, 1.0e-4), 40.0, sum.zw);
+    }
+    return vec4f(b.y, 40.0, b.z, b.w);
+  }
   let t: f32 = clamp((wp.z - M.sn.x) * M.sn.y, 0.0, ${(SnowLook.N - 1).toFixed(1)});
   var r: vec4f = vec4f(0.0);
 ${Array.from({ length: SnowLook.N }, (_, i) => `  r += M.ct${i} * max(1.0 - abs(t - ${i.toFixed(1)}), 0.0);`).join('\n')}

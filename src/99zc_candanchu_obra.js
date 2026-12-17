@@ -4,7 +4,7 @@
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const R = Resort, D = CandanchuData, O = CandanchuObra, G = Game, C = Course;
   const { hypot, abs, min, max, atan2, sin, cos, PI, floor, ceil, round } = Math;
-  const ground = (x, z) => R.altitude(x, z) - 2240, rgb = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+  const ground = (x, z) => R.height(x, z), rgb = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
   const { add, sub, mul, mad, norm, cross, len } = v3, UP = [0, 1, 0];
   // what a surface is, as the shader knows it
   const PLAIN = 0, WALL = 1, SNOW = 2, WOOD = 3, GLASS = 4, BELT = 5;

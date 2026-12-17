@@ -239,7 +239,7 @@ const Terrain = (() => {
           const big = L.l === 7 ? 0 : (bil(cvB, x - 192, z) + bil(cvB, x + 192, z) + bil(cvB, x, z - 192) + bil(cvB, x, z + 192) - 4 * bil(cvB, x, z)) / 36864;
           ao -= 0.5 * clamp((lap - 0.75 * big) * 22, -0.5, 0.6) * Math.min(1, mw * 4);
         }
-        tmpN[k * 4] = toHalf(sx); tmpN[k * 4 + 1] = toHalf(sz); tmpN[k * 4 + 2] = toHalf(ao); tmpN[k * 4 + 3] = toHalf(den);
+        tmpN[k * 4] = toHalf(sx); tmpN[k * 4 + 1] = toHalf(sz); tmpN[k * 4 + 2] = toHalf(ao); tmpN[k * 4 + 3] = toHalf(den > 0.01 || !Course.groomAt ? den : -Course.groomAt(x, z, c));          // (no tree grows on packed snow: below zero the same channel says how packed it is)
         horizon(L, x, z, hc + HREF_SLOPE * z);
         tmpS[k * 4] = toHalf(clamp(hzOut[0], -1, 6)); tmpS[k * 4 + 1] = toHalf(hzOut[1]); tmpS[k * 4 + 2] = toHalf(hc);
         // (the richer mountain: a boulder or the face of a drop on the run rides in the same channel, below zero, where the walls never are)
@@ -777,7 +777,7 @@ fn frag(v: VOut) -> FOut {
   var o: FOut;
   let al: f32 = v.misc.x;
   let s0: vec4f = tex(tN, v.uvn.xy); let s1: vec4f = tex(tNc, v.uvn.zw);
-  let sm: vec4f = mix(s0, s1, al);
+  var sm: vec4f = mix(s0, s1, al); let packed: f32 = saturate(-sm.w); sm.w = max(sm.w, 0.0);      // (the forest's channel below zero: snow packed by the groomer)
   let wp: vec3f = v.wp; let toCam: vec3f = U.camPos.xyz - wp; let dist: f32 = length(toCam); let V: vec3f = toCam / dist;
   let L: vec3f = U.sunDir.xyz;
   let wxz: vec2f = wp.xz + U.origin.xz;
@@ -880,8 +880,10 @@ fn frag(v: VOut) -> FOut {
   let fu: f32 = abs(dpdx(v.snw.x)) + abs(dpdy(v.snw.x));       // (how far across the run a pixel reaches)
   if (M.sg.x > 0.5 && M.sg.w < 1.5 && M.alp.x < 1.5) {
     groom = (1.0 - smoothstep(-1.0, 6.0, abs(v.snw.x) - v.snw.y)) * (1.0 - smoothstep(0.02, 0.12, mnt)) * (1.0 - v.snw.z) * (1.0 - v.snw.w) * (1.0 - rock);
+    var across: vec2f = vec2f(1.0, 0.0); var reach: f32 = smoothstep(320.0, 60.0, dist);
+    if (M.sn.z > 1.5) { groom = packed * (1.0 - rock); across = v.snw.zw / max(length(v.snw.zw), 0.01); reach = smoothstep(120.0, 60.0, dist) * step(fu, 0.6) * (1.0 - smoothstep(1.25, 1.6, fu / max(length(dpdx(wxz)) + length(dpdy(wxz)), 1.0e-5))); }      // (nothing in the strip of mesh where one run's count goes over into another's)
     slope -= (g1 * 0.6 + g2) * (0.85 * groom);
-    let gk: f32 = groom * smoothstep(320.0, 60.0, dist);
+    let gk: f32 = groom * reach;
     if (gk > 0.002) {
       let u: f32 = v.snw.x; let P: f32 = 0.032;
       let t: f32 = fract(u / P) * 2.0 - 1.0;
@@ -890,14 +892,14 @@ fn frag(v: VOut) -> FOut {
       let lr: f32 = fract(sin(li * 12.9898 + 4.1) * 43758.547);
       lane = 1.0 + (lr - 0.5) * 0.05 * gk;
       let seam: f32 = (smoothstep(0.0, 0.02, lf2) - smoothstep(0.02, 0.05, lf2) - smoothstep(0.95, 0.98, lf2) + smoothstep(0.98, 1.0, lf2)) * 0.6 * smoothstep(0.4, 0.1, fu);
-      slope.x += (rib + (lr - 0.5) * 0.06 + seam) * gk;
+      slope += across * ((rib + (lr - 0.5) * 0.06 + seam * (1.0 - 0.6 * step(1.5, M.sn.z))) * gk);
     }
   }
   // --- the middle distance (15..250 m): relief a few metres across that the mesh is too coarse for and the snow maps too fine. Broad
   // wind pillows, and in patches soft sastrugi: sharp-crested ridges drawn out along the wind (down the fall line), a couple of metres
   // apart. Light and shade only (the slopes of a height field, and the shadow its crests throw toward a low sun): the ground the skis
   // run on is not touched. Close to the lens the snow maps carry the detail as before, so this fades in from 15 m.
-  let fM: f32 = smoothstep(12.0, 32.0, dist) * smoothstep(300.0, 170.0, dist) * (1.0 - rock) * (1.0 - 0.6 * smoothstep(0.04, 0.25, sm.w));
+  let fM: f32 = smoothstep(12.0, 32.0, dist) * smoothstep(300.0, 170.0, dist) * (1.0 - rock) * (1.0 - 0.6 * smoothstep(0.04, 0.25, sm.w)) * (1.0 - 0.94 * packed);
   let KP: f32 = 1.8; let KS: f32 = 0.42;      // (metres of relief: pillows, sastrugi)
   var gM: vec2f = vec2f(0.0); var mshM: f32 = 1.0;
   // (seen this flat, a pixel's footprint is metres long down the view and centimetres across it: a mip level chosen by the long side
@@ -1019,10 +1021,10 @@ fn frag(v: VOut) -> FOut {
   let cover: f32 = shadowCover(wp);
   if (cover < 0.999) {
     let so: vec2f = sdir / (M.lv.x * 256.0);
-    var den: f32 = mix(tex(tN, v.uvn.xy + so * 21.0).w, tex(tNc, v.uvn.zw + so * (21.0 * M.p.z)).w, al);
+    var den: f32 = max(0.0, mix(tex(tN, v.uvn.xy + so * 21.0).w, tex(tNc, v.uvn.zw + so * (21.0 * M.p.z)).w, al));
     // (a lower Quality level reads the forest toward the sun once, at the middle of the three: M.sg.z)
-    if (M.sg.z < 0.5) { den = (mix(tex(tN, v.uvn.xy + so * 7.0).w, tex(tNc, v.uvn.zw + so * (7.0 * M.p.z)).w, al) + den
-                  + mix(tex(tN, v.uvn.xy + so * 38.0).w, tex(tNc, v.uvn.zw + so * (38.0 * M.p.z)).w, al)) * 0.3333; }
+    if (M.sg.z < 0.5) { den = max(0.0, (mix(tex(tN, v.uvn.xy + so * 7.0).w, tex(tNc, v.uvn.zw + so * (7.0 * M.p.z)).w, al) + den
+                  + mix(tex(tN, v.uvn.xy + so * 38.0).w, tex(tNc, v.uvn.zw + so * (38.0 * M.p.z)).w, al)) * 0.3333); }
     let lit: f32 = exp(-8.5 * den);
     // streaks lying along the sun's bearing (sheared rather than turned, so the pattern survives the 1024 m origin steps)
     let sq: vec2f = vec2f(wxz.x - SUNK * wxz.y, wxz.y);
@@ -1050,6 +1052,8 @@ fn frag(v: VOut) -> FOut {
   // (the loose snow of a berm or a lip is all top grains: against the sun its crest glows, a little even where the wall beside it shades it)
   direct += U.sunCol.rgb * fwd * 0.22 * (sh * (1.0 + 2.5 * loose) + (sh0 - sh) * 0.8 * loose);
   albedo *= lane;
+  // (packed snow is finer and more even: a little lighter; and the ridge at its edge, too low for the far mesh to carry, is a soft line of shade)
+  if (M.sn.z > 1.5) { albedo = albedo * (1.0 + 0.05 * packed) * (1.0 - 0.20 * packed * (1.0 - packed) * 4.0 * smoothstep(25.0, 90.0, dist) * (1.0 - rock)); }
   // sky from above (shadows on snow are sky-blue), plus light bounced between slopes on the faces that look sideways
   // (a face in the mountain's own shadow still looks at sunlit snow across the valley: that fill keeps a whole shaded slope from going solid blue)
   let fill: vec3f = U.sunCol.rgb * (0.04 * (1.0 - far));

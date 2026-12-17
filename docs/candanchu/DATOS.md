@@ -20,4 +20,6 @@ Se incluyen los edificios a menos de 700 m de una pista o un remonte, salvo ruin
 
 La referencia local es longitud −0,5564651 y latitud 42,7716. X crece hacia el este, Z hacia el sur. X = (lon + 0,5564651) × 81835. Z = (42,7716 − lat) × 111090 − 14. Las alturas del motor son relativas a 2240 m. La cuadrícula global tiene 1401 × 1301 nodos. Las celdas miden 5 m. El origen está en (−1700, −3020).
 
+Al cargar los datos, el juego gira la estación un cuarto de vuelta, (x, z) → (z, −x), para que el sol quede casi de frente en la primera bajada (`src/03y_resort.js`). Los archivos de datos conservan la orientación real. Dentro del juego el norte queda hacia −x.
+
 El campo dem almacena alturas en decímetros como enteros de 16 bits sin signo en orden little-endian y codificación base64. El campo edge almacena la distancia firmada aproximada a la zona pisada como bytes en base64, con desplazamiento de 64 m y saturación. Los campos runs y lifts contienen el nombre, la dificultad o el tipo de remonte, las coordenadas locales y el identificador de vía de OpenStreetMap.

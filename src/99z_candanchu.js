@@ -110,46 +110,35 @@ if (!Par.W) (() => {
  host.innerHTML=`<style>
  #cand-hud{position:absolute;inset:0;pointer-events:none;z-index:32;font:13px/1.35 system-ui;color:#fff;letter-spacing:normal}
  #cand-hud [hidden]{display:none!important}
- #cand-hud button,#cand-hud select{font:600 13px system-ui;cursor:pointer;border:none;border-radius:9px;padding:10px 14px;background:#102d41e8;color:white;pointer-events:auto}
+ #cand-hud button{font:600 13px system-ui;cursor:pointer;border:none;border-radius:9px;padding:10px 14px;background:#102d41e8;color:white;pointer-events:auto}
  #cand-hud button:hover{background:#1b516a}
  #cand-hud .cand-status{position:absolute;left:50%;transform:translateX(-50%);top:3%;display:flex;gap:6px;align-items:center;white-space:nowrap}
  #cand-hud .cand-ride{background:#c94415}
  #cand-hud .cand-panel canvas{cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none}
  #cand-hud .cand-tip{position:absolute;pointer-events:none;background:#0b263af0;border-radius:8px;padding:6px 10px;font:600 13px/1.4 system-ui;white-space:nowrap;border-left:5px solid #fff}
  #cand-hud .cand-tip small{display:block;font-weight:400}
- #cand-hud .cand-panel{position:absolute;inset:2.5% 3%;background:#102a3af7;border:1px solid #ffffff50;border-radius:18px;padding:16px;display:grid;grid-template-columns:1fr minmax(190px,22%);gap:16px;pointer-events:auto;box-shadow:0 10px 40px #041e3280}
+ #cand-hud .cand-panel{position:absolute;inset:2.5% 3%;background:#102a3af7;border:1px solid #ffffff50;border-radius:18px;padding:12px 14px 10px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;pointer-events:auto;box-shadow:0 10px 40px #041e3280}
  #cand-hud canvas{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0;position:static}
- #cand-hud .cand-panel>div{overflow:auto;touch-action:pan-y}
- #cand-hud h2{color:white;font:700 26px system-ui;margin:0 0 7px}
- #cand-hud p{margin:8px 0;color:#d4e5ed}
- #cand-hud .cand-panel button,#cand-hud select{background:#285066;margin:4px 0;width:100%}
- #cand-hud .cand-panel .cand-go{background:#dc5527}
  #cand-hud small{font:11px system-ui;color:#bad2de}
+ #cand-hud .cand-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;color:#d4e5ed} #cand-hud .cand-foot b{font-weight:700;color:#fff} #cand-hud .cand-foot small{width:100%;opacity:.75}
+ #cand-hud .cand-key{display:inline-flex;align-items:center} #cand-hud .cand-key i{width:16px;height:4px;border-radius:2px;margin:0 6px 0 12px;box-shadow:0 0 0 1px #ffffff55} #cand-hud .cand-key i:first-child{margin-left:0}
+ #cand-hud .cand-x{position:absolute;right:14px;top:12px;width:40px;height:40px;padding:0;border-radius:50%;background:#285066;font-size:16px;z-index:1}
  </style>
  <div class="cand-status"><button id="cand-map"></button><button class="cand-ride" id="cand-up"></button><button id="cand-fly"></button></div>
- <section class="cand-panel" hidden><canvas width="1680" height="1320"></canvas><div>
- <h2>Candanchú</h2><p id="cand-place"></p>
- <button class="cand-go" id="cand-close">Seguir · B</button>
- <button id="cand-flyto"></button>
- <p>Verde · Azul · Roja · Negra<br>Violeta · Fuera de pista<br>Discontinua · Remonte</p>
- <p>Acércate a menos de 45 m de la base y pulsa E para subir. Pulsa E de nuevo para saltar el trayecto.</p>
- <p><b>Haz clic en el plano</b> para aparecer ahí al momento.</p>
- <p class="cand-air">Con el botón derecho (o manteniendo pulsado) marcas un destino; pulsa G para ir volando.</p>
- <p>Traslado libre</p><select id="cand-station"></select>
- <button id="cand-bottom">Ir a la base</button><button id="cand-top">Ir a la llegada</button>
- <button id="cand-home">Volver a Tuca Blanca</button>
- <p><small>Relieve MDT05 © IGN de España · CC BY 4.0<br>© OpenStreetMap contributors · ODbL<br>Simulación para jugar. No usar para orientarse.</small></p></div><div class="cand-tip" hidden></div></section>`;
+ <section class="cand-panel" hidden><canvas width="2520" height="1320"></canvas><button class="cand-x" id="cand-close" aria-label="Cerrar el plano">✕</button>
+ <div class="cand-foot"><b id="cand-place"></b><span class="cand-key"><i style="background:#158756"></i>Verde<i style="background:#086fc2"></i>Azul<i style="background:#d13236"></i>Roja<i style="background:#162531"></i>Negra<i style="background:#9d4db7"></i>Fuera de pista<i style="background:#ff6a1f"></i>Red</span><span id="cand-tell"></span>
+ <small>Relieve MDT05 © IGN de España · CC BY 4.0 · © OpenStreetMap contributors · ODbL · Simulación para jugar, no para orientarse</small></div><div class="cand-tip" hidden></div></section>`;
  document.getElementById('app').appendChild(host);host.hidden=true;
  const el=id=>host.querySelector('#cand-'+id),panel=host.querySelector('section'),canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');
- for(const [i,l] of lifts.entries())el('station').add(new Option(l.name,i));
  // South is up, as on the resort's own piste map: the valley and the green runs (north) lie at the foot of the sheet.
- const X=x=>950-x*.32,Y=z=>126-z*.32;
+ // (a place on the snow to a place on the sheet: the resort lies a quarter turned in the game, 03y_resort.js, and the sheet has its true south up)
+ const X=p=>1230+p[1]*.32,Y=p=>126-p[0]*.32,ground=(u,v)=>[(126-v)/.32,(u-1230)/.32];
  // The names of the runs, each laid along its own line where it covers least of the others; one that fits nowhere is left to the pointer.
- const W=1120,H=880,FONT='600 15px system-ui';
+ const W=1680,H=880,FONT='600 15px system-ui';
  let tags=null,over=null;
  function names(){
    const ink=[],taken=[],out=[];
-   const walk=(p,step)=>{const q=[];let left=0;for(let i=1;i<p.length;i++){const a=[X(p[i-1][0]),Y(p[i-1][1])],b=[X(p[i][0]),Y(p[i][1])],L=hypot(b[0]-a[0],b[1]-a[1]);for(;left<=L;left+=step)q.push([lerp(a[0],b[0],left/(L||1)),lerp(a[1],b[1],left/(L||1))]);left-=L}return q};
+   const walk=(p,step)=>{const q=[];let left=0;for(let i=1;i<p.length;i++){const a=[X(p[i-1]),Y(p[i-1])],b=[X(p[i]),Y(p[i])],L=hypot(b[0]-a[0],b[1]-a[1]);for(;left<=L;left+=step)q.push([lerp(a[0],b[0],left/(L||1)),lerp(a[1],b[1],left/(L||1))]);left-=L}return q};
    const runs=D.runs.filter((r,i)=>r[0]&&D.runs.findIndex(q=>q[0]===r[0])===i).map(r=>({r,q:walk(r[2],3)})).sort((a,b)=>b.q.length-a.q.length);
    for(const r of D.runs)for(const q of walk(r[2],6))ink.push(q);
    for(const l of lifts)for(const q of walk(l.path,9))ink.push(q);
@@ -170,30 +159,31 @@ if (!Par.W) (() => {
    }
    return out;
  }
- const PLACES=[['N ↓',1040,846,20],['TUCA BLANCA',930,36,17],['TOBAZO',250,160,17],['RINCONADA',735,500,17],['PISTA GRANDE',470,840,17],['500 m',64,51,17]];
+ const PLACES=[['N ↓',1600,846,20],['TUCA BLANCA',1210,36,17],['TOBAZO',530,160,17],['RINCONADA',1015,500,17],['PISTA GRANDE',750,840,17],['500 m',64,51,17]];
  function map(){
    const w=W,h=H;
    if(!R.map){
      const a=ctx.createImageData(w,h);
      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-       const x=(950-i)/.32,z=(126-j)/.32,y=R.altitude(x,z),k=4*(i+j*w);
-       const shade=clamp((R.altitude(x-6,z-6)-y)*3,-32,23)-(y%50<1.6?18:0);          // (lit from the top left of the sheet)
+       const [x,z]=ground(i,j),y=R.altitude(x,z),k=4*(i+j*w);
+       const shade=clamp((R.altitude(x-6,z+6)-y)*3,-32,23)-(y%50<1.6?18:0);          // (lit from the top left of the sheet)
        a.data.set([201+shade,221+shade,230+shade,255],k)
      }
      R.map=document.createElement('canvas');R.map.width=w;R.map.height=h;R.map.getContext('2d').putImageData(a,0,0);
    }
    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.drawImage(R.map,0,0);ctx.lineJoin='round';
    function path(p,c,width){
-     ctx.beginPath();for(const [x,z] of p)ctx.lineTo(X(x),Y(z));
+     ctx.beginPath();for(const q of p)ctx.lineTo(X(q),Y(q));
      ctx.lineWidth=width;ctx.strokeStyle=c;ctx.stroke()
    }
-   ctx.fillStyle='#6b7c88';for(const [,,,p] of CandanchuObra.houses){ctx.beginPath();for(const [x,z] of p)ctx.lineTo(X(x),Y(z));ctx.fill()}
+   ctx.fillStyle='#6b7c88';for(const [,,,p] of CandanchuObra.houses){ctx.beginPath();for(const q of p)ctx.lineTo(X(q),Y(q));ctx.fill()}
    for(const [,type,p] of D.runs){path(p,'#fffa',6);path(p,colors[type]||'#36739d',3.3)}
+   for(const l of R.nets||[])path(l,'#ff6a1f',2.4);
    if(R.target)path(R.target.run[2],'#ff8a3d',8);
    if(over){path(over[2],'#fff',10);path(over[2],colors[over[1]]||'#36739d',6)}
    for(const l of lifts){
      ctx.setLineDash([6,4]);path(l.path,'#162534',2);ctx.setLineDash([]);
-     const [x,z]=l.base;ctx.fillStyle='#132838';ctx.fillRect(X(x)-4,Y(z)-4,8,8);
+     ctx.fillStyle='#132838';ctx.fillRect(X(l.base)-4,Y(l.base)-4,8,8);
    }
    ctx.lineWidth=4;ctx.strokeStyle='#fffd';ctx.fillStyle='#15364b9c';
    for(const [n,x,y,s] of PLACES){ctx.font='800 '+s+'px system-ui';ctx.strokeText(n,x,y);ctx.fillText(n,x,y)}
@@ -204,32 +194,27 @@ if (!Par.W) (() => {
    ctx.textAlign='left';ctx.textBaseline='alphabetic';
    ctx.fillStyle='#14364d';ctx.fillRect(61,67,160,4);
    if(R.target){
-     const u=X(R.target.x),v=Y(R.target.z);ctx.beginPath();ctx.arc(u,v,13,0,7);ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke();
+     const at=[R.target.x,R.target.z],u=X(at),v=Y(at);ctx.beginPath();ctx.arc(u,v,13,0,7);ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke();
      ctx.lineWidth=4;ctx.strokeStyle='#ff530f';ctx.stroke();ctx.beginPath();ctx.arc(u,v,4,0,7);ctx.fillStyle='#ff530f';ctx.fill();
    }
-   el('flyto').hidden=!R.fly;host.querySelector('.cand-air').hidden=!R.fly;
-   el('flyto').textContent=(R.flying?R.target?'Seguir hacia '+R.target.name:'Seguir volando':R.target?'Volar a '+R.target.name:'Volar')+' · G';
-   const [x,,z]=G.s.p;ctx.save();ctx.translate(clamp(X(x),15,w-15),clamp(Y(z),15,h-15));ctx.rotate(heading+Math.PI);
+   const hand=UI.hh;
+   el('tell').textContent=(hand?'Toca':'Clic')+' para aparecer ahí'+(R.fly?R.target?' · Destino: '+R.target.name+', vuela con '+(hand?'«Volar»':'G'):hand?' · Mantén pulsado para marcar un destino y volar':' · Clic derecho para marcar un destino y volar':'');
+   const [x,,z]=G.s.p;ctx.save();const me=[x,z],way=R.flying?atan2(G.root.fwd[0],-G.root.fwd[2]):heading;
+   ctx.translate(clamp(X(me),15,w-15),clamp(Y(me),15,h-15));ctx.rotate(way+Math.PI*1.5);
    ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(13,13);ctx.lineTo(0,8);ctx.lineTo(-13,13);ctx.closePath();ctx.strokeStyle='white';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#ff530f';ctx.fill();ctx.restore();
-   const {lift,dist}=closest(x,z);
-   el('station').value=lifts.indexOf(lift);
-   el('place').textContent=(trail(x,z)?.[0]||'Fuera de pista')+' · '+Math.round(R.altitude(x,z))+' m. Base más cercana: '+lift.name+' a '+Math.round(dist)+' m.';
+   el('place').textContent=(trail(x,z)?.[0]||'Fuera de pista')+' · '+Math.round(R.altitude(x,z))+' m';
  }
  function toggle(on){
    if(!R.active||G.mode!=='run'||App.swapping)return;
    expanded=on;panel.hidden=!on;if(on)map()
  }
  el('map').onclick=()=>toggle(!expanded);el('close').onclick=()=>toggle(false);el('up').onclick=board;
- el('bottom').onclick=()=>relocate(foot(lifts[el('station').value]));
- el('top').onclick=()=>relocate(head(lifts[el('station').value]));
- el('home').onclick=()=>relocate(startPoint);
  el('fly').onclick=()=>R.flying?R.fly.wing():R.fly.launch();
- el('flyto').onclick=()=>{toggle(false);R.fly.launch()};
  // A click on the sheet picks the run nearest to it (the canvas is fitted inside its box, so the empty margins are taken off first).
  function under(e){
    const b=canvas.getBoundingClientRect(),k=min(b.width/W,b.height/H),u=(e.clientX-b.left-(b.width-W*k)/2)/k,v=(e.clientY-b.top-(b.height-H*k)/2)/k;
    if(u<0||v<0||u>W||v>H)return null;
-   const x=(950-u)/.32,z=(126-v)/.32;return {x,z,near:nearest(x,z)};
+   const [x,z]=ground(u,v);return {x,z,near:nearest(x,z)};
  }
  const DIFF={novice:'Verde',easy:'Azul',intermediate:'Roja',advanced:'Negra',freeride:'Fuera de pista'},tip=host.querySelector('.cand-tip');
  const titled=r=>r[0]||'Pista sin nombre';
@@ -270,10 +255,13 @@ if (!Par.W) (() => {
    }
  },true);
  // What the flight (99zb_candanchu_vuelo.js) needs from here.
- Object.assign(R,{colors,flying:false,target:null,mapOpen:()=>expanded,riding:()=>!!ride,heading:()=>heading,
+ Object.assign(R,{colors,flying:false,target:null,mapOpen:()=>expanded,riding:()=>!!ride,heading:()=>heading,north:[-1,0],
+   // (for test scripts: to one end of a lift by its name)
+   toLift(name,top){const l=lifts.find(q=>q.name===name);relocate(top?head(l):foot(l))},lifts:lifts.map(l=>l.name),
    leaveLift:getOff,
    // Set down on the snow at (x, z) facing `yaw`, without a veil: the same run goes on, so the distance skied so far is kept.
    place(x,z,yaw){const d=dist;spawn=[x,z];try{G.reset()}finally{spawn=null}dist=d;R.yaw=heading=yaw}});
+ window.__ski.resort=R;
  // Spatially projected route markers. Check sight lines against the same DEM.
  const signs=document.createElement('canvas'),pen=signs.getContext('2d');
  signs.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';

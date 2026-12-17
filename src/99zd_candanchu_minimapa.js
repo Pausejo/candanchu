@@ -20,8 +20,8 @@ if (!Par.W) (() => {
   host.append(style, box); box.onclick = () => document.getElementById('cand-map').click();
   const [flat, top] = box.querySelectorAll('canvas'), g = flat.getContext('2d'), t = top.getContext('2d');
 
-  // the lie of the land in the dark, lit from the north-west, a contour every fifty metres: 4 m to a pixel, made once
-  const X0 = -1100, Z0 = -2900, STEP = 4, NW = 1080, NH = 960; let relief = null;
+  // the lie of the land in the dark, lit from one side, a contour every fifty metres: 4 m to a pixel, made once
+  const X0 = -2900, Z0 = -3250, STEP = 4, NW = 960, NH = 1090; let relief = null;
   function makeRelief() {
     const c = document.createElement('canvas'); c.width = NW; c.height = NH; const q = c.getContext('2d'), im = q.createImageData(NW, NH), d = im.data;
     for (let j = 0, k = 0; j < NH; j++) for (let i = 0; i < NW; i++, k += 4) {
@@ -35,7 +35,7 @@ if (!Par.W) (() => {
   for (const h of CandanchuObra.houses) { h[3].forEach(([x, z], i) => i ? village.lineTo(x, z) : village.moveTo(x, z)); village.closePath(); }
 
   // the sheet is a canvas laid back by the page itself; what stands upright on it (arrow, marks) is put through the same sum here
-  const LEAN = 46 * PI / 180, DEEP = 2.1; let w = 0, h = 0, dpr = 1, span = 190, yaw = null, clock = 0;
+  const LEAN = 46 * PI / 180, DEEP = 2.1; let nets = null, w = 0, h = 0, dpr = 1, span = 190, yaw = null, clock = 0;
   function fit() {
     const bw = box.clientWidth, bh = box.clientHeight, r = min(devicePixelRatio || 1, 2); if (!bw || bw === w && bh === h && r === dpr) return !!bw; w = bw; h = bh; dpr = r;
     const cw = w * 2.3, ch = h * 2.7, ox = cw / 2, oy = h * 2.1; flat.width = cw * r; flat.height = ch * r; top.width = w * r; top.height = h * r;
@@ -54,6 +54,7 @@ if (!Par.W) (() => {
     g.lineWidth = m(6.2); g.strokeStyle = 'rgba(240,246,250,.85)'; for (const r of runs) g.stroke(r.p);
     g.lineWidth = m(3.8); for (const r of runs) { g.strokeStyle = r.c; g.stroke(r.p); }
     g.setLineDash([m(5), m(5)]); g.lineCap = 'butt'; g.lineWidth = m(1.6); g.strokeStyle = 'rgba(10,18,26,.9)'; for (const l of lifts) g.stroke(l.p); g.setLineDash([]);
+    nets = nets || (R.nets || []).map(trace); g.lineWidth = m(2); g.strokeStyle = '#ff7a2e'; for (const q of nets) g.stroke(q);
     if (tg && R.flying) { g.setLineDash([m(7), m(6)]); g.lineWidth = m(2.4); g.strokeStyle = '#ffb27a'; g.beginPath(); g.moveTo(p[0], p[2]); g.lineTo(tg.x, tg.z); g.stroke(); g.setLineDash([]); }
     // upright things. at(x, z): where that place falls in the box
     const at = (x, z) => { const a = ((x - p[0]) * c + (z - p[2]) * n) * k, b = (-(x - p[0]) * n + (z - p[2]) * c) * k, e = h * DEEP / max(h * 0.2, h * DEEP - b * sin(LEAN)); return [w / 2 + a * e, h * 0.72 + b * cos(LEAN) * e]; };
@@ -61,7 +62,7 @@ if (!Par.W) (() => {
     t.setTransform(dpr, 0, 0, dpr, 0, 0); t.clearRect(0, 0, w, h); t.textAlign = 'center'; t.textBaseline = 'middle';
     for (const l of lifts) { const [x, y] = at(...l.base); if (x < 6 || x > w - 6 || y < h * 0.16 || y > h - 6) continue; t.fillStyle = 'rgba(10,20,30,.88)'; t.beginPath(); t.arc(x, y, 6.5, 0, 7); t.fill(); t.fillStyle = '#fff'; t.beginPath(); t.moveTo(x, y - 3.6); t.lineTo(x + 3.2, y + 2.4); t.lineTo(x - 3.2, y + 2.4); t.fill(); }
     if (tg) { const [x, y] = held(at(tg.x, tg.z), 11); t.fillStyle = '#ff6a1f'; t.strokeStyle = '#fff'; t.lineWidth = 2; t.beginPath(); t.moveTo(x, y - 7.5); t.lineTo(x + 7.5, y); t.lineTo(x, y + 7.5); t.lineTo(x - 7.5, y); t.closePath(); t.fill(); t.stroke(); }
-    { const [x, y] = held(at(p[0], p[2] - 4000), 11); t.fillStyle = 'rgba(10,20,30,.82)'; t.beginPath(); t.arc(x, y, 8, 0, 7); t.fill(); t.fillStyle = '#fff'; t.font = '700 10px system-ui'; t.fillText('N', x, y + 0.5); }
+    { const [x, y] = held(at(p[0] + R.north[0] * 4000, p[2] + R.north[1] * 4000), 11); t.fillStyle = 'rgba(10,20,30,.82)'; t.beginPath(); t.arc(x, y, 8, 0, 7); t.fill(); t.fillStyle = '#fff'; t.font = '700 10px system-ui'; t.fillText('N', x, y + 0.5); }
     const e = G.root.fwd, turn = atan2(e[0], -e[2]) - yaw; t.save(); t.translate(w / 2, h * 0.72); t.scale(1, 0.86); t.rotate(turn); t.beginPath(); t.moveTo(0, -10.5); t.lineTo(7.6, 8); t.lineTo(0, 4.2); t.lineTo(-7.6, 8); t.closePath(); t.lineJoin = 'round'; t.lineWidth = 3.4; t.strokeStyle = 'rgba(8,16,24,.9)'; t.stroke(); t.fillStyle = '#fff'; t.fill(); t.restore();
   }
   App.onTick.push((dt, drawn) => {

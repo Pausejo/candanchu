@@ -409,7 +409,7 @@ const Trees = (() => {
         v.ex = vec4f(a.i1.x, a.i1.y, fade, clamp(log2(${(T.tileH / (V1 - V0)).toFixed(3)} / sc * dist * 2.0 * U.camRight.w / U.res.y), 0.0, 5.0));
         // how much forest stands between this tree and the sun (the terrain keeps the density of the trees on its coarse map)
         let Lh: vec2f = normalize(U.sunDir.xz + vec2f(1e-5, 0.0));
-        let den: f32 = (texLod(tDen, (a.i0.xz + Lh * 9.0) * M.t.x + M.t.yz, 0.0).w + texLod(tDen, (a.i0.xz + Lh * 24.0) * M.t.x + M.t.yz, 0.0).w) * 0.5 * M.t.w;
+        let den: f32 = (max(0.0, texLod(tDen, (a.i0.xz + Lh * 9.0) * M.t.x + M.t.yz, 0.0).w) + max(0.0, texLod(tDen, (a.i0.xz + Lh * 24.0) * M.t.x + M.t.yz, 0.0).w)) * 0.5 * M.t.w;
         v.fx = vec4f(sc, a.i2.z * sc, a.i2.w, 8.5 * den);
         // the lie of the ground round the foot (the same map keeps its slope): height = dot(gp.xy, xz) + gp.z
         let gs: vec2f = texLod(tDen, a.i0.xz * M.t.x + M.t.yz, 0.0).xy * M.t.w;
