@@ -8,7 +8,7 @@
 
 [**▶ Play in your browser / 在线试玩**](https://huisky.xyz/cold-smoke/play) · [English](#english) · [中文](#中文)
 
-**This fork is *Cold Mountain*: the ski resort of Candanchú, in the Pyrenees.** [**▶ Play it here**](https://pausejo.github.io/cold-smoke/) · [cómo se juega](docs/candanchu/README.md)
+**This fork is *Cold Mountain*: the ski resort of Candanchú, in the Pyrenees.** [**▶ Play it here**](https://pausejo.github.io/candanchu/) · [cómo se juega](docs/candanchu/README.md)
 
 ![Cold Smoke gameplay](docs/media/hero.gif)
 

@@ -127,7 +127,7 @@ if (!Par.W) (() => {
  <div class="cand-status"><button id="cand-map"></button><button class="cand-ride" id="cand-up"></button><button id="cand-fly"></button></div>
  <section class="cand-panel" hidden><canvas width="2520" height="1320"></canvas><button class="cand-x" id="cand-close" aria-label="Cerrar el plano">✕</button>
  <div class="cand-foot"><b id="cand-place"></b><span class="cand-key"><i style="background:#158756"></i>Verde<i style="background:#086fc2"></i>Azul<i style="background:#d13236"></i>Roja<i style="background:#162531"></i>Negra<i style="background:#9d4db7"></i>Fuera de pista<i style="background:#ff6a1f"></i>Red</span><span id="cand-tell"></span>
- <small>Relieve MDT05 © IGN de España · CC BY 4.0 · © OpenStreetMap contributors · ODbL · Basado en Cold Smoke, de Huisky · MIT · <a href="https://github.com/Pausejo/cold-smoke" target="_blank" rel="noopener">código y datos</a> · Simulación para jugar, no para orientarse</small></div><div class="cand-tip" hidden></div></section>`;
+ <small>Relieve MDT05 © IGN de España · CC BY 4.0 · © OpenStreetMap contributors · ODbL · Basado en Cold Smoke, de Huisky · MIT · <a href="https://github.com/Pausejo/candanchu" target="_blank" rel="noopener">código y datos</a> · Simulación para jugar, no para orientarse</small></div><div class="cand-tip" hidden></div></section>`;
  document.getElementById('app').appendChild(host);host.hidden=true;
  const el=id=>host.querySelector('#cand-'+id),panel=host.querySelector('section'),canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');
  // South is up, as on the resort's own piste map: the valley and the green runs (north) lie at the foot of the sheet.
