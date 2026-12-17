@@ -167,6 +167,7 @@ const Sound = (() => {
     for (let i = 0; i < 1025; i++) { const x = (i - 512) / 512 * 1.6, a = Math.abs(x); cv[i] = sign(x) * (a < 0.7 ? a : 0.7 + 0.29 * Math.tanh((a - 0.7) / 0.29)); }      // straight to 0.7, then bends over under 1
     ceil.curve = cv; const pre = gain(1 / 1.6);
     chain(bus, comp, out, pre, ceil, ctx.destination);
+    R.bus = bus;          // (for a voice made elsewhere: the aeroplane's, 99za_avioneta.js)
     const tap = name => { const g = gain((opt.solo && opt.solo !== name) || opt.off === name ? 0 : 1); g.connect(bus); return g; };       // (tests: solo one tap, or leave one out)
 
     // ---------------- wind

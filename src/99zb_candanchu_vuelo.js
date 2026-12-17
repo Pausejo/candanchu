@@ -1,14 +1,23 @@
-// Flying to a run: thrown up from wherever the skier stands, a free fall, a wing, and down onto the snow, still skiing.
+// Flying to a run: the lens goes up and leaves the skier on the snow, an aeroplane comes by (99za_avioneta.js) with the skier in the back of it, out
+// onto its wing and off; a free fall, a wing at the last moment, and down onto the snow, still skiing.
 // Only over the resort, and not in the iOS and visionOS players (their graphics need these shaders written apart).
 if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const R = Resort, D = CandanchuData, G = Game, C = Course;
-  const { hypot, abs, min, max, atan2, sin, cos, exp, PI } = Math;
+  const { hypot, abs, min, max, atan2, sin, cos, exp, pow, PI } = Math;
   const TOP = 360;             // every flight starts at 2600 m, above the highest run, so any run is within reach from any other
-  const UP_T = 2.6;            // s from the snow to the top
-  const OPEN = 90;             // m over the snow where the wing opens by itself, and above which it may be closed
+  // the scene before the fall, in seconds: the skier is changed for the one in the aeroplane (the lens is far above by then and looking away), the
+  // lens has come alongside, the skier stands up, steps out onto the wing, jumps
+  const SWAP = 1.45, BESIDE = 2.5, STAND = 3.15, STEP = 3.75, JUMP = 4.95, AHEAD = 120, SPEED = 55;
+  // where the lens is from the aeroplane (right of it, over it, before it) and how far over that lies to its right, by the seconds left to the jump
+  const ROUND = [[-2.9, 7.0, 3.6, 12.5, 0.80], [-2.1, 7.6, 3.3, 6.5, 0.62], [-1.2, 7.4, 2.5, -1.0, 0.22], [-0.5, 6.2, 2.4, -5.6, 0], [0.3, 4.6, 2.7, -8.2, 0]];
+  const LATE = 0.9;            // s short of the snow, at the speed of the fall, when the wing opens by itself: the last moment
+  const SOFT = 8;              // m/s toward the snow the skier touches it with, the wing having braked the fall
+  const SHUT = 60;             // m over the snow above which a wing opened by hand may be closed again
   const HIP = 1.0;             // the body turns about a point this far above the skis
   // forward and downward speeds (m/s) with the weight back, level and forward: [back, level, forward]
   const FALL = { out: [30, 48, 44], down: [11, 16, 55], turn: 0.85 }, WING = { out: [14, 22, 31], down: [3.4, 5, 10], turn: 1.0 };
+  // (the fall near the snow: steeper, or over a hill as steep as the flight it would go on skimming it and never come down)
+  const LOW = { out: [18, 28, 32], down: [18, 26, 55] };
   // the runs' own box and a margin: past it the flight comes round by itself
   const BOX = (() => { let a = [1e9, -1e9, 1e9, -1e9]; for (const r of D.runs) for (const [x, z] of r[2]) a = [min(a[0], x), max(a[1], x), min(a[2], z), max(a[3], z)]; return [a[0] - 450, a[1] + 450, a[2] - 450, a[3] + 450]; })();
   const turnTo = (a, b) => atan2(sin(b - a), cos(b - a));
@@ -21,25 +30,74 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   // ---------------------------------------------------------------- the flight
   function launch() {
-    if (!R.active || G.mode !== 'run' || App.swapping || UI.open || F) return;
-    const s = G.s, c = Render.cam, run = UI.sp && UI.sp.run;
-    R.leaveLift(); G.timeScale = 1;
-    const y0 = max(s.p[1], C.height(s.p[0], s.p[2]));
-    F = { ph: 'up', t: 0, p: [s.p[0], y0, s.p[2]], y0, y1: max(TOP, y0 + 200), yaw: R.heading(), turn: 0, bank: 0, tilt: 0, vh: min(hypot(s.v[0], s.v[2]), 20), vy: 0, clear: 0,
-      lens: { p: c.pos.slice(), f: c.fwd.slice(), fov: c.fovY, k: 0 }, look: -0.15,
-      // what the flight must leave as it found it: the figures of the run are for what was skied
-      keep: { pose: JSON.parse(JSON.stringify(G.pose)), run: run ? Object.assign({}, run) : null, drop: G.y0 - y0, top: G.topSpeed, runT: G.runT } };
-    R.flying = true; land = null; jumpWas = !!Input.btn.jump;
-    G.events.push({ type: 'push' }); Spray.fall(App.t, s.p, s.n, 2);
-    for (const k in G.pose) if (typeof G.pose[k] === 'number') G.pose[k] = 0;
+    if (!R.active || G.mode !== 'run' || App.swapping || UI.open || F || !R.plane) return;
+    const s = G.s, c = Render.cam; R.leaveLift(); G.timeScale = 1;
+    const p = s.p.slice(); p[1] = max(p[1], C.height(p[0], p[2])); F = { p };
+    const yaw = R.target ? bearing() : R.heading(), dx = sin(yaw), dz = -cos(yaw), far = R.target ? min(AHEAD, away(R.target) * 0.4) : AHEAD;
+    // (over the highest run, so that any other is within reach, and clear of whatever stands under the aeroplane's way)
+    let top = max(TOP, p[1] + 200); for (let d = -260; d <= 400; d += 20) top = max(top, C.height(p[0] + dx * d, p[2] + dz * d) + 140);
+    F = { ph: 'leave', t: 0, T: 0, p, yaw, turn: 0, bank: 0, tilt: 0, vh: SPEED, vy: 0, side: 0, clear: 0, from: [p[0] + dx * far, top, p[2] + dz * far],
+      eye: { p: c.pos.slice(), yaw: atan2(c.fwd[0], -c.fwd[2]), pit: Math.asin(clamp(c.fwd[1], -1, 1)), fov: c.fovY } };
+    R.flying = R.cine = true; land = null; jumpWas = !!Input.btn.jump; R.plane.start(); fly();
   }
+  // the skier on the snow is left there, and is the one in the aeroplane from here on
+  function board() {
+    const s = G.s, run = UI.sp && UI.sp.run;
+    // what the flight must leave as it found it: the figures of the run are for what was skied
+    F.keep = { pose: JSON.parse(JSON.stringify(G.pose)), run: run ? Object.assign({}, run) : null, drop: G.y0 - s.p[1], top: G.topSpeed, runT: G.runT }; F.left = s.p.slice(); F.ph = 'plane';
+    for (const k in G.pose) if (typeof G.pose[k] === 'number') G.pose[k] = 0; for (const k in P) P[k] = 0; G.pose.crouch = P.crouch = 0.9;
+  }
+  // the button that opens the wing: before the jump it is for not waiting
   function wing() {
-    if (!F || F.ph === 'up') return;
-    if (F.ph === 'fall') F.ph = 'wing'; else if (F.clear > OPEN) F.ph = 'fall';
+    if (!F) return; if (F.ph === 'leave') board(); if (F.ph === 'plane') { if (F.T < JUMP - 0.3) { F.T = JUMP - 0.3; F.cut = true; } return; }
+    if (F.ph === 'fall') F.ph = 'wing'; else if (F.clear > SHUT && !F.late) F.ph = 'fall';
+  }
+
+  // ---- the scene before the fall
+  const key = (K, t, i) => { let k = 1; while (k < K.length - 1 && K[k][0] < t) k++; const a = K[k - 1], b = K[k]; return lerp(a[i], b[i], smooth(0, 1, (t - a[0]) / (b[0] - a[0]))); };
+  // the aeroplane's place: it catches the lens up from behind, and from there both go on together
+  function fly() {
+    const A = R.plane, t = F.T - JUMP, d = SPEED * t - 85 * (1 - smooth(0.6, BESIDE + 0.3, F.T)), o = F.from; A.p[0] = o[0] + sin(F.yaw) * d; A.p[2] = o[2] - cos(F.yaw) * d; A.p[1] = o[1] + 7 * (1 - smooth(0.6, BESIDE + 0.4, F.T)) + 0.12 * sin(F.T * 2.3);
+    A.yaw = F.yaw; A.v = SPEED; A.pitch = 0.015; A.roll = key(ROUND, t, 4) + 0.025 * sin(F.T * 3.1); A.turn();
+  }
+  function scene(dt) {
+    const A = R.plane, s = G.s, T = F.T += dt; G.t += F.ph === 'plane' ? dt : 0; fly();
+    if (F.ph === 'leave' && T >= SWAP) board();
+    if (F.ph === 'plane') {
+      // the skier: sat behind the pilot, up, a step across to the wing, down, and off
+      const up = smooth(STAND, STAND + 0.5, T), over = smooth(STEP, STEP + 0.55, T), dip = smooth(STEP + 0.5, JUMP - 0.12, T), hop = sin(PI * clamp((T - STEP) / 0.55, 0, 1));
+      const at = A.at(1.28 * over, lerp(lerp(-0.30, A.deck, up), -0.02, over) + 0.22 * hop, lerp(-0.74, -0.05, over)), r = G.root, lean = 0.10 + 0.22 * dip, ct = cos(lean), st = sin(lean);
+      for (let i = 0; i < 3; i++) { F.p[i] = r.pos[i] = at[i]; r.nrm[i] = A.Y[i] * ct + A.Z[i] * st; r.fwd[i] = A.Z[i] * ct - A.Y[i] * st; }
+      ease('crouch', T < STAND ? 0.95 : over < 0.9 ? 0.42 - 0.2 * hop : 0.30 + 0.62 * dip, 9, dt); ease('air', 0.25 * hop, 8, dt); ease('stance', 0.30, 6, dt); ease('fore', 0.25 * dip, 6, dt); ease('headYaw', T > STAND && T < STEP ? 0.7 : 0.15, 5, dt);
+      for (const [k, side] of [['armL', -1], ['armR', 1]]) { const a = G.pose[k]; a[0] = side * 0.10 * (up - dip); a[1] = 0.10 * up + 0.16 * hop - 0.10 * dip; a[2] = -0.06 * dip; }
+      F.clear = F.p[1] - C.height(F.p[0], F.p[2]); R.x = F.p[0]; R.z = F.p[2]; hang(SPEED); sail = null; open = 0;
+      if (T >= JUMP) { Object.assign(F, { ph: 'fall', yaw: A.yaw, vh: SPEED - 3, vy: 3.4, side: 3.6, tilt: lean, look: -0.15 }); R.cine = false; A.alone = 1e-6; G.events.push({ type: 'push' }); }
+    }
+    // the lens: straight up from the snow, its eye on the skier until there is something else to look at, and then round the aeroplane
+    const e = F.eye, t = T - JUMP, dx = sin(F.yaw), dz = -cos(F.yaw), q = [1, 2, 3].map(i => key(ROUND, t, i)), by = [A.p[0] - dz * q[0] + dx * q[2], A.p[1] + q[1], A.p[2] + dx * q[0] + dz * q[2]];
+    const rise = pow(smooth(0, BESIDE, T), 1.3), left = F.left || s.p, k = F.cut ? 1 : smooth(BESIDE - 0.95, BESIDE + 0.35, T), away = 10 * smooth(0, 1.2, T), pos = v3.lerp([e.p[0] - sin(e.yaw) * away, lerp(e.p[1], F.from[1] + 5, rise), e.p[2] + cos(e.yaw) * away], by, k);
+    const look = (p, y) => { const d = v3.norm([p[0] - pos[0], p[1] + y - pos[1], p[2] - pos[2]]); return [atan2(d[0], -d[2]), Math.asin(clamp(d[1], -1, 1))]; }, mix = (a, b, w) => [a[0] + turnTo(a[0], b[0]) * w, lerp(a[1], b[1], w)];
+    let v = mix([e.yaw, e.pit], look(left, 0.9), smooth(0, 0.5, T)); const w = smooth(0.95, 2.3, T), man = smooth(STAND - 0.3, STEP + 0.5, T);
+    if (w > 0 || F.cut) {
+      // (the aeroplane comes from nearly straight behind: whichever way round the lens set off, it goes on that way)
+      const b = look(v3.lerp(A.at(0, 0.1, 0.4), F.p, F.ph === 'leave' ? 0 : man), 0.9 * man), u = F.cut ? 1 : w; let y = turnTo(v[0], b[0]); if (F.round != null) y += 2 * PI * Math.round((F.round - y) / (2 * PI)); F.round = y; v = [v[0] + y * u, lerp(v[1], b[1], u)];
+    }
+    v[1] = clamp(v[1], -1.54, 1.2); const cp = cos(v[1]); Render.setCamera(pos, v3.add(pos, [sin(v[0]) * cp, sin(v[1]), -cos(v[0]) * cp]), [0, 1, 0], lerp(e.fov, 0.98, smooth(0, 1.5, T)), 0);
+    if (F.ph === 'fall') { const c = Render.cam; F.lens = { p: v3.sub(c.pos, F.p), f: c.fwd.slice(), fov: c.fovY, k: 0 }; }
+  }
+  // what the rest of the game is told of somebody up in the air
+  function hang(v, dx = sin(F.yaw), dz = -cos(F.yaw)) {
+    const s = G.s, p = F.p; s.p[0] = p[0]; s.p[1] = p[1]; s.p[2] = p[2]; s.h = p[1] - F.clear; s.e = F.clear; s.air = true; s.contact = false; s.airT = 0; s.speed = 0; s.v[0] = dx * v; s.v[1] = F.vy; s.v[2] = dz * v;
+  }
+
+  // how long until the snow (s, no further than `far`) if the flight went on as it goes: the snow below, or a slope standing in the way
+  function until(dx, dz, far) {
+    const p = F.p; for (let t = 0.1; t < far; t += 0.1) if (p[1] + F.vy * t < C.height(p[0] + dx * F.vh * t, p[2] + dz * F.vh * t)) return t;
+    return far;
   }
 
   function step(dt) {
-    const p = F.p, s = G.s, K = Input.keys;
+    const p = F.p, K = Input.keys;
     G.t += dt; F.t += dt;
     const fa = Input.faT || (K.ArrowUp || K.KeyW ? 1 : 0) - (K.ArrowDown || K.KeyS ? 1 : 0);
     if (Input.btn.jump && !jumpWas) wing(); jumpWas = !!Input.btn.jump;
@@ -47,31 +105,30 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     let want = Input.u * (F.ph === 'wing' ? WING : FALL).turn;
     const out = max(BOX[0] - p[0], p[0] - BOX[1], BOX[2] - p[2], p[2] - BOX[3], 0);
     if (out > 0) { const home = turnTo(F.yaw, atan2((BOX[0] + BOX[1]) / 2 - p[0], p[2] - (BOX[2] + BOX[3]) / 2)); want = lerp(want, clamp(home * 2, -1.3, 1.3), smooth(0, 150, out)); }
-    if (F.ph === 'up' && R.target) want = clamp(turnTo(F.yaw, bearing()) * 3, -2.6, 2.6);
     F.turn = damp(F.turn, want, 4, dt); F.yaw += F.turn * dt; F.bank = damp(F.bank, clamp(F.turn * 0.75, -0.8, 0.8), 5, dt);
     const dx = sin(F.yaw), dz = -cos(F.yaw);
-    if (F.ph === 'up') {
-      const k = min(1, F.t / UP_T), y = lerp(F.y0, F.y1, smooth(0, 1, Math.pow(k, 0.8)));
-      F.vy = (y - p[1]) / max(dt, 1e-4); p[1] = y; F.vh = damp(F.vh, 24, 1.2, dt);
-      if (k >= 1) { F.ph = 'fall'; F.vy = 0; }
-    } else {
-      const m = F.ph === 'wing' ? WING : FALL, r = F.ph === 'wing' ? 1.7 : 1.0;
-      F.vh = damp(F.vh, pick(m.out, fa), r, dt); F.vy = damp(F.vy, -pick(m.down, fa), r * 1.3, dt); p[1] += F.vy * dt;
+    {
+      const w = F.ph === 'wing', m = w ? WING : FALL, r = w ? 1.7 : 1.0, low = w ? 0 : 1 - smooth(45, 130, F.clear);
+      F.vh = damp(F.vh, lerp(pick(m.out, fa), pick(LOW.out, fa), low), r + low, dt);
+      if (F.late) {
+        // (the whole of the fall braked away over what height is left, evenly, down to SOFT; measured against the snow as it rises or drops ahead)
+        const c = (C.height(p[0] + dx * F.vh * 0.4, p[2] + dz * F.vh * 0.4) - C.height(p[0], p[2])) / 0.4 - F.vy;
+        F.vy = min(-1.5, F.vy + clamp(c > SOFT ? (c * c - SOFT * SOFT) / (2 * max(F.clear, 0.5)) : (c - SOFT) * 3, -12, 45) * dt);
+      } else F.vy = damp(F.vy, -lerp(pick(m.down, fa), pick(LOW.down, fa), low), r * 1.3, dt);
+      p[1] += F.vy * dt;
     }
-    p[0] += dx * F.vh * dt; p[2] += dz * F.vh * dt;
+    // (F.side: what is left of the leap sideways off the wing)
+    F.side = damp(F.side, 0, 1.2, dt); p[0] += (dx * F.vh - dz * F.side) * dt; p[2] += (dz * F.vh + dx * F.side) * dt;
     // (a wall or a pylon met in the air turns the flight along it)
-    if (R.hit && F.ph !== 'up' && R.hit(p[0], p[2], wall) && p[1] < wall.top) { p[0] = wall.x; p[2] = wall.z; F.yaw += clamp(turnTo(F.yaw, atan2(wall.nx, -wall.nz)), -1, 1) * min(1, dt * 4); F.vh = damp(F.vh, 8, 3, dt); }
+    if (R.hit && R.hit(p[0], p[2], wall) && p[1] < wall.top) { p[0] = wall.x; p[2] = wall.z; F.yaw += clamp(turnTo(F.yaw, atan2(wall.nx, -wall.nz)), -1, 1) * min(1, dt * 4); F.vh = damp(F.vh, 8, 3, dt); }
     const h = C.height(p[0], p[2]); F.clear = p[1] - h;
-    if (F.ph === 'fall') {
-      // (the wing opens for the snow below, and for a slope standing in the way)
-      let ahead = F.clear; for (const t of [0.7, 1.4, 2.1]) ahead = min(ahead, p[1] + F.vy * t - C.height(p[0] + dx * F.vh * t, p[2] + dz * F.vh * t));
-      if (F.clear < OPEN || ahead < 40) F.ph = 'wing';
-    }
+    if (F.ph === 'fall') { if (until(dx, dz, LATE + 0.1) <= LATE) { F.ph = 'wing'; F.late = true; } }
+    // (over the edge of a drop the snow is far below once more: the fall goes on)
+    else if (F.late && F.clear > SHUT && until(dx, dz, 3) >= 3) { F.ph = 'fall'; F.late = false; }
     R.x = p[0]; R.z = p[2];
-    if (F.ph !== 'up' && F.clear <= 0) { touch(dx, dz, dt); return; }
-    s.p[0] = p[0]; s.p[1] = p[1]; s.p[2] = p[2]; s.h = h; s.e = F.clear; s.air = true; s.contact = false; s.airT = 0; s.speed = 0;
-    s.v[0] = dx * F.vh; s.v[1] = min(F.vy, 50); s.v[2] = dz * F.vh;          // (going up, what the dial and the wind are told is less than it is)
-    open = damp(open, F.ph === 'wing' ? 1 : 0, F.ph === 'wing' ? 5 : 9, dt);
+    if (F.clear <= 0) { touch(dx, dz, dt); return; }
+    hang(F.vh, dx, dz);
+    open = damp(open, F.ph === 'wing' ? 1 : 0, F.late ? 8 : F.ph === 'wing' ? 5 : 9, dt);
     figure(dt, dx, dz, fa); lens(dt, dx, dz, fa);
   }
 
@@ -79,7 +136,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const tn = { ok: false, x: 0, z: 0, h: 0, r: 0, d: 0 }, wall = {};
   function touch(dx, dz, dt) {
     const s = G.s, k = F.keep, c = Render.cam; let [x, , z] = F.p;
-    C.nearTree(x, z, tn); if (tn.ok && tn.d < 2.5) { const l = hypot(x - tn.x, z - tn.z) || 1; x = tn.x + (x - tn.x) / l * 2.5; z = tn.z + (z - tn.z) / l * 2.5; }
+    for (let i = 0; i < 5; i++) { C.nearTree(x, z, tn); if (!tn.ok || tn.d >= 2.5) break; const l = hypot(x - tn.x, z - tn.z) || 1; x = tn.x + (x - tn.x) / l * 2.5; z = tn.z + (z - tn.z) / l * 2.5; }
     if (R.free) [x, z] = R.free(x, z, 1.5);
     const n = C.normal(x, z, 0.35).slice(), v = [dx * F.vh, F.vy, dz * F.vh], vn = v3.dot(v, n); for (let i = 0; i < 3; i++) v[i] -= n[i] * vn;
     const sp = v3.len(v), f = min(1, 18 / max(sp, 1e-3));
@@ -97,13 +154,13 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   // ---- the body: laid forward over the skis as a ski jumper's in the fall, hanging from the wing under it
   const P = {}; const ease = (k, v, r, dt) => G.pose[k] = P[k] = damp(P[k] || 0, v, r, dt);
   function figure(dt, dx, dz, fa) {
-    const q = G.pose, fall = F.ph === 'fall', up = F.ph === 'up', r = G.root, sway = sin(G.t * 1.7) * 0.03;
-    F.tilt = damp(F.tilt, fall ? 0.98 + 0.28 * max(fa, 0) + 0.3 * min(fa, 0) : up ? -0.06 : 0.14 + 0.16 * fa, 3.2, dt);
+    const q = G.pose, fall = F.ph === 'fall', r = G.root, sway = sin(G.t * 1.7) * 0.03;
+    F.tilt = damp(F.tilt, fall ? 0.98 + 0.28 * max(fa, 0) + 0.3 * min(fa, 0) : 0.14 + 0.16 * fa, 3.2, dt);
     const ct = cos(F.tilt), st = sin(F.tilt), b = F.bank + sway, cb = cos(b), sb = sin(b), rx = -dz, rz = dx;      // (right of the line of flight)
     const ux = rx * sb, uy = cb, uz = rz * sb;                                                                      // (up, banked into the turn)
     const n = [ux * ct + dx * st, uy * ct, uz * ct + dz * st], f = [dx * ct - ux * st, -uy * st, dz * ct - uz * st];
     for (let i = 0; i < 3; i++) { r.nrm[i] = n[i]; r.fwd[i] = f[i]; r.pos[i] = F.p[i] + (i === 1 ? HIP : 0) - n[i] * HIP; }
-    ease('crouch', fall ? 0.10 : up ? 0.02 : 0.24, 5, dt); ease('air', fall ? 0.75 : up ? 0.3 : 0.15, 5, dt);
+    ease('crouch', fall ? 0.10 : 0.24, 5, dt); ease('air', fall ? 0.75 : 0.15, 5, dt);
     ease('headYaw', clamp(F.turn * 0.5, -0.5, 0.5), 5, dt); ease('pitchL', fall ? 0.62 : 0.10, 4, dt); ease('pitchR', fall ? 0.62 : 0.10, 4, dt);
     ease('stance', fall ? 0.46 : 0.34, 4, dt); ease('fore', fall ? 0.5 : 0, 4, dt);
     const hang = P.hang = damp(P.hang || 0, F.ph === 'wing' ? 1 : 0, 6, dt), back = P.back = damp(P.back || 0, fall ? 1 : 0, 4, dt);
@@ -113,14 +170,14 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   // ---- the lens: behind and above, looking down at the mountain; the lens of the moment before is left without a cut
   function lens(dt, dx, dz, fa) {
-    const L = F.lens, up = F.ph === 'up', w = F.ph === 'wing';
+    const L = F.lens, w = F.ph === 'wing';
     L.yaw = L.yaw == null ? F.yaw : L.yaw + turnTo(L.yaw, F.yaw) * (1 - exp(-3.2 * dt));
-    F.look = damp(F.look, up ? lerp(-0.1, -0.5, smooth(0.3, 1, F.t / UP_T)) : w ? -0.30 - 0.1 * max(fa, 0) : -0.46 - 0.22 * max(fa, 0) + 0.1 * max(-fa, 0), 2.2, dt);
+    F.look = damp(F.look, w ? -0.30 - 0.1 * max(fa, 0) : -0.46 - 0.22 * max(fa, 0) + 0.1 * max(-fa, 0), 2.2, dt);
     const cp = cos(F.look), f = [sin(L.yaw) * cp, sin(F.look), -cos(L.yaw) * cp];
-    L.dist = damp(L.dist || 7, w ? 9.5 : up ? 10 : 8.5, 2, dt); L.up = damp(L.up || 1.5, w ? 1.6 : 2.4, 2, dt);
+    L.dist = damp(L.dist || 7, w ? 9.5 : 8.5, 2, dt); L.up = damp(L.up || 1.5, w ? 1.6 : 2.4, 2, dt);
     const pos = [F.p[0] - f[0] * L.dist, F.p[1] + HIP - f[1] * L.dist * 0.55 + L.up, F.p[2] - f[2] * L.dist], fov = 1.08 + 0.10 * smooth(30, 70, hypot(F.vh, F.vy));
     pos[1] = max(pos[1], C.height(pos[0], pos[2]) + 1.4);
-    L.k = min(1, L.k + dt / 0.7); aim(L.p, L.f, L.fov, pos, f, fov, smooth(0, 1, L.k), F.bank * 0.22);
+    L.k = min(1, L.k + dt / 0.7); aim(v3.add(F.p, L.p), L.f, L.fov, pos, f, fov, smooth(0, 1, L.k), F.bank * 0.22);
   }
   function aim(p0, f0, v0, p1, f1, v1, k, roll) {
     const p = v3.lerp(p0, p1, k), f = v3.norm(v3.lerp(f0, f1, k));
@@ -129,10 +186,19 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
 
   // ---------------------------------------------------------------- into the game's own loop
   const update = G.update, reset = G.reset;
-  G.reset = function (s) { F = null; R.flying = false; land = null; return reset(s); };
+  G.reset = function (s) { if (F && R.cine) R.plane.stop(); F = null; R.flying = R.cine = false; land = null; return reset(s); };
   G.update = function (dt) {
-    if (F && R.active) { if (G.mode === 'run' && !R.mapOpen()) step(dt); if (G.mode === 'run' || G.mode === 'hold') return; }
-    update(dt);
+    const A = R.plane, on = G.mode === 'run' && !R.mapOpen(); if (A && !R.active) A.stop(); else if (on) { if (A && A.alone > 0) A.home(dt); }
+    if (F && R.active) {
+      if (on) {
+        // (left behind, the skier glides to a stand, without the cloud of snow a hard stop would hide in, and the mountain goes on)
+        if (F.ph === 'leave') { const v = G.s.v, sp = hypot(v[0], v[2]); Input.u = Input.faT = 0; Input.jump = Input.tuck = false; G.brake = sp > 0.3 && sp < 2.5 ? 1 : 0; if (!G.s.air) for (let i = 0; i < 3; i++) v[i] *= exp(-2.4 * dt); update(dt); if (!F) return; }
+        if (F.ph === 'leave' || F.ph === 'plane') { if (Input.btn.jump && !jumpWas) wing(); jumpWas = !!Input.btn.jump; scene(dt); } else step(dt);
+        A.smoke(dt);
+      }
+      if (G.mode === 'run' || G.mode === 'hold') return;
+    }
+    update(dt); if (A && on) A.smoke(dt);
     if (open > 0) open = open < 0.02 ? 0 : damp(open, 0, 6, dt);
     if (land && G.mode === 'run') {
       const c = Render.cam, k = smooth(0, 1.1, land.t += dt), s = G.s.p, a = v3.add(s, land.off); a[1] = max(a[1], C.height(a[0], a[2]) + 1);
@@ -241,6 +307,11 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
     gfx.draw(pipeSail, { u: { p: [1, 0, 0, 0] }, tex: { tSky: Sky.lut }, vb: [sailV], ib: sailI, count: sailN });
   }
 
+  // (and neither does the wing over the skier's head streak with the snow: 09_post.js, Post.others)
+  const cloth = { c: [0, 0, 0], r: 2.3, m: [0, 0, 0] }, hung = [0, 0, 0]; let hadCloth = false;
+  App.onTick.push(() => {
+    const on = open > 0.02 && !!sail, k = Post.others.indexOf(cloth), o = Render.origin; if (on) { const p = [sail.p[0] + sin(sail.b) * 4, sail.p[1] + 4.4, sail.p[2]]; for (let i = 0; i < 3; i++) { cloth.c[i] = p[i] - o[i]; cloth.m[i] = hadCloth ? p[i] - hung[i] : 0; hung[i] = p[i]; } if (k < 0) Post.others.push(cloth); } else if (k >= 0) Post.others.splice(k, 1); hadCloth = on;
+  });
   App.onTick.push(dt => {
     if (App.ready && !gfx && R.active) build().catch(e => console.warn('vuelo', e));
     shown = damp(shown, F ? 1 : 0, F ? 1.6 : 3, dt);
@@ -251,6 +322,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   const bearing = () => atan2(R.target.x - F.p[0], F.p[2] - R.target.z), away = t => hypot(t.x - F.p[0], t.z - F.p[2]);
   const metres = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
   function labels(pen, project, w, h) {
+    if (R.cine) return;
     const taken = [[w * 0.28, 0, w * 0.72, 58], [0, h - min(w, h) * 0.25 - 30, min(w, h) * 0.4 + 190, h], [w - 120, h - 90, w, h]],          // (the line at the top, the corner map and the dial, the drop)
       free = b => taken.every(t => b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]);
     pen.textAlign = 'left';
@@ -271,7 +343,7 @@ if (!Par.W/*native{*/ && !self.COLD_SMOKE?.createGraphics/*}native*/) (() => {
   }
 
   R.fly = { launch, wing, labels,
-    status: () => F ? Math.round(F.clear) + ' m sobre la nieve' : '',
-    wingLabel: () => !F || F.ph === 'up' ? '' : F.ph === 'fall' ? 'Espacio · Abrir el ala' : F.clear > OPEN ? 'Espacio · Cerrar el ala' : '',
-    state: () => F && { ph: F.ph, p: F.p.slice(), yaw: F.yaw, clear: F.clear, vh: F.vh, vy: F.vy, open } };
+    status: () => !F ? '' : R.cine ? 'llega la avioneta' : Math.round(F.clear) + ' m sobre la nieve',
+    wingLabel: () => !F ? '' : R.cine ? 'Espacio · Saltar ya' : F.ph === 'fall' ? 'Espacio · Abrir el ala' : F.clear > SHUT && !F.late ? 'Espacio · Cerrar el ala' : '',
+    state: () => F && { ph: F.ph, T: F.T, p: F.p.slice(), yaw: F.yaw, clear: F.clear, vh: F.vh, vy: F.vy, open } };
 })();
