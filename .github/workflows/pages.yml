@@ -1,0 +1,49 @@
+# Compila el juego y lo publica en GitHub Pages: https://pausejo.github.io/cold-smoke/
+# En una pull request solo comprueba que compila; se publica al llegar a main (o a mano, desde la pestaña Actions).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# (una publicación cada vez; si llega otra, espera a que acabe la que está en marcha)
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Comprobar que las versiones web y nativas se leen bien
+        run: node tools/check-native.js
+      - name: Compilar la página
+        run: node tools/build-pages.js
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist/pages
+
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - id: publicar
+        uses: actions/deploy-pages@v4

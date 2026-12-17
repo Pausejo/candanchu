@@ -11,6 +11,7 @@
     "check": "node tools/check-native.js",
     "motion": "node tools/motion/run.js",
     "start": "node build.js && node tools/serve.js",
+    "build:pages": "node tools/build-pages.js",
     "build:xhs": "node tools/build-xhs.js"
   },
   "engines": { "node": ">=18" }
