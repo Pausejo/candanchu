@@ -136,7 +136,7 @@ const Course = ((vn1, vn2, h2U) => {
   // Official mountains (id, seed, Chinese name, English name). Play opens on the first, 寒烟山. `released` ones are offered in 滑过的山;
   // a mountain the player has skied stays on their list too. A later mountain is another entry here.
   C.mountains = [
-    { id: 'hanyan', seed: HOME, zh: '寒烟山', en: 'Mount Cold Smoke', style: 'hanyan', alpine: false, released: true },
+    { id: 'hanyan', seed: HOME, zh: '寒烟山', en: 'Cold Mountain', style: 'hanyan', alpine: false, released: true },
     { id: 'tianji', seed: 261126, zh: '天脊峰', en: 'Grand Crest', style: 'alpine', alpine: true, released: true },
     { id: 'danya', seed: 261127, zh: '丹崖谷', en: 'Red Rock Crest', style: 'redrock', alpine: true, released: true },
   ];

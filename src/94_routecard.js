@@ -20,6 +20,7 @@ const RC_W = s => typeof I18N !== 'undefined' ? I18N.t(s) : s, RC_EN = () => typ
 const RouteCard = self.RouteCard = (() => {
   const RC = {};
   const SONG = '"Noto Serif SC","Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC",serif';
+  const MARK = '"Cormorant Garamond",Georgia,"Times New Roman",serif';          // (the game's name)
   const LAT = '"Jost","Futura","Avenir Next","Century Gothic","Segoe UI",sans-serif';
   const SUN = [255, 208, 138], SNOW = [244, 247, 251], COOL = [150, 186, 226], MISS = '#ff9d8c';
   const cl = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, u) => a + (b - a) * u;
@@ -83,13 +84,12 @@ const RouteCard = self.RouteCard = (() => {
     if (st.air > 0.5) items.push([st.air.toFixed(1) + ' s', '腾空']);
     let x = L;
     for (const [v, k] of items) { g.fillStyle = rgb(ink, 0.92); g.font = '300 ' + 30 * u + 'px ' + LAT; g.fillText(v, x, B); const vw = g.measureText(v).width;
-      g.fillStyle = faint; g.font = '400 ' + 15 * u + 'px ' + SONG; spaced(g, k, x, B + 30 * u, 0.3 * 15 * u); x += Math.max(vw, 60 * u) + 44 * u; }
+      g.fillStyle = faint; g.font = '400 ' + 15 * u + 'px ' + SONG; const kt = RC_W(k), ks = (RC_EN() ? 0.04 : 0.3) * 15 * u, kw = spaced(g, kt, x, B + 30 * u, ks) - x; x += Math.max(vw, RC_EN() ? kw : 60 * u) + 44 * u; }
     // top right: the card's own code and the date; bottom right: the game
     const R = W - 72 * u, dt = new Date(d.date || Date.now()), ds = dt.getFullYear() + '.' + String(dt.getMonth() + 1).padStart(2, '0') + '.' + String(dt.getDate()).padStart(2, '0') + '  ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
     g.textAlign = 'right'; g.fillStyle = dim; g.font = '500 ' + 15 * u + 'px ' + LAT; spacedR(g, '#' + st.code, R, 96 * u, 0.3 * 15 * u);
     g.fillStyle = faint; spacedR(g, ds, R, 122 * u, 0.2 * 15 * u);
-    g.fillStyle = rgb(ink, 0.9); g.font = '400 ' + 24 * u + 'px ' + SONG; spacedR(g, '雪迹', R, B, 0.3 * 24 * u);
-    g.fillStyle = faint; g.font = '500 ' + 12 * u + 'px ' + LAT; spacedR(g, 'COLD SMOKE', R, B + 26 * u, 0.42 * 12 * u);
+    g.fillStyle = rgb(ink, 0.9); g.font = '500 ' + 30 * u + 'px ' + MARK; spacedR(g, 'Cold Mountain', R, B, 0.02 * 30 * u);
     g.restore();
   }
   function spaced(g, s, x, y, sp) { for (const ch of s) { g.fillText(ch, x, y); x += g.measureText(ch).width + sp; } return x; }
@@ -219,7 +219,7 @@ const RouteCard = self.RouteCard = (() => {
     ends(g, X(0), Y(T[0][2]), X(L), Y(T[n - 1][2]), u);
     // heights at the two ends
     g.save(); g.fillStyle = 'rgba(244,247,251,.55)'; g.font = '500 ' + 12 * u + 'px ' + LAT; g.font = '400 ' + 14 * u + 'px ' + SONG; g.fillText('出发', X(0) + 14 * u, Y(yTop) - 14 * u);
-    g.textAlign = 'right'; g.fillText('终点  ↓ ' + Math.round(yTop - yBot).toLocaleString('en-US') + ' M', X(L) - 16 * u, Y(yBot) - 16 * u); g.restore();
+    g.textAlign = 'right'; g.fillText((RC_EN() ? 'Finish  ↓ ' : '终点  ↓ ') + Math.round(yTop - yBot).toLocaleString('en-US') + ' M', X(L) - 16 * u, Y(yBot) - 16 * u); g.restore();
     words(g, W, H, d, st, { shade: 'rgba(5,8,13,.6)' });
     frame(g, W, H, 'rgba(255,208,138,.35)');
   }
@@ -428,7 +428,7 @@ const RouteCard = self.RouteCard = (() => {
       g.textAlign = 'left'; g.fillStyle = GREY; g.font = '400 ' + 11 * u + 'px ' + SONG; g.fillText(RC_W('一路的速度'), sxA, sy0 - 8 * u); }
     // the foot: the game, the card's code and the date
     const dt = new Date(d.date || Date.now()), ds = dt.getFullYear() + '.' + String(dt.getMonth() + 1).padStart(2, '0') + '.' + String(dt.getDate()).padStart(2, '0') + ' ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
-    g.fillStyle = INK; g.font = '500 ' + 22 * u + 'px ' + SONG; spaced(g, '雪迹', at2('brand', 0), at2('brand', 1), 0.3 * 22 * u); g.fillStyle = GREY; g.font = '500 ' + 10 * u + 'px ' + LAT; spaced(g, 'COLD SMOKE', at2('brand', 0) + 74 * u, at2('brand', 1) - 1 * u, 0.4 * 10 * u);
+    g.fillStyle = INK; g.font = '600 ' + 23 * u + 'px ' + MARK; spaced(g, 'Cold Mountain', at2('brand', 0), at2('brand', 1), 0.02 * 23 * u);
     g.font = '500 ' + 11 * u + 'px ' + LAT; (Lo.code[2] === 'right' ? spacedR : spaced)(g, '#' + st.code + '   ' + ds, at2('code', 0), at2('code', 1), 0.2 * 11 * u);
   }
 
@@ -630,7 +630,7 @@ const RouteCard = self.RouteCard = (() => {
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
   function save() {
     const el = RCg.el, cv = el.querySelector('canvas'), e = RCg.hist[RCg.view], msg = el.querySelector('.msg');
-    const name = '雪迹_' + (e && e.line ? e.line : '路线') + '_' + new Date(e ? e.date : Date.now()).toISOString().slice(0, 10) + '.png';
+    const name = 'ColdMountain_' + (e && e.line ? e.line : '路线') + '_' + new Date(e ? e.date : Date.now()).toISOString().slice(0, 10) + '.png';
     if (typeof XHS !== 'undefined' && XHS.on && XHS.saveShot) {          // inside 小红书: a download link does nothing there, so straight into the album
       msg.textContent = RC_W('正在存…');
       XHS.saveShot(cv.toDataURL('image/jpeg', 0.92)).then(ok => { msg.textContent = RC_W(ok ? '已存到相册' : '没能存到相册，截图就好'); }, () => { msg.textContent = RC_W('没能存到相册，截图就好'); });

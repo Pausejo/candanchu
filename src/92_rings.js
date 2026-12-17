@@ -1058,7 +1058,7 @@ const Rings = (() => {
     d.querySelector('h4').textContent = (isEN() ? 'Challenge · ' : '挑战 · ') + mapLabel();
     d.querySelector('.go').textContent = tx('开始挑战', 'Start'); d.querySelector('.bk span').textContent = tx('返回', 'Back');
     d.classList.toggle('none', !ids.length);
-    d.querySelector('.l').innerHTML = !ids.length ? tx('<div class="no">这张地图还没有挑战。<br>回到寒烟山就有。</div>', '<div class="no">No challenge on this mountain yet.<br>Mount Cold Smoke has them.</div>') : PICK.filter(p => ids.includes(p[0])).map(([id, n, t]) => {
+    d.querySelector('.l').innerHTML = !ids.length ? tx('<div class="no">这张地图还没有挑战。<br>回到寒烟山就有。</div>', '<div class="no">No challenge on this mountain yet.<br>Candanchú has them.</div>') : PICK.filter(p => ids.includes(p[0])).map(([id, n, t]) => {
       const b = bestOf(id, df), bd = boardOf(id, df);
       return '<button data-l="' + id + '" class="' + (cur === id ? 'on' : '') + '"><b>' + T(n) + (b != null ? '<em>' + tx('最好 ', 'Best ') + fmt(b) + '</em>' : '') + '</b><i>' + T(t) + (bd ? '<span class="rk" data-rk="' + id + '">' + tx('排行榜 · 读取中…', 'Board · loading…') + '</span>' : '') + '</i></button>';
     }).join('');
@@ -1088,10 +1088,10 @@ const Rings = (() => {
     const PER = [['day', '今日'], ['week', '本周'], ['all', '总榜']];
     rc.innerHTML = '<h4></h4><div class="p">' + PER.map(([k, n]) => '<button data-per="' + k + '" class="' + (k === per ? 'on' : '') + '">' + T(n) + '</button>').join('') + '</div><p class="me"></p><ol></ol><p class="nt"></p>';
     const ln = (PICK.find(p => p[0] === id) || [, ''])[1];
-    rc.querySelector('h4').textContent = (own ? '' : tx('寒烟山 · ', 'Mt Cold Smoke · ')) + T(ln) + tx(' · 排行榜', ' · Board');
+    rc.querySelector('h4').textContent = (own ? '' : tx('寒烟山 · ', 'Candanchú · ')) + T(ln) + tx(' · 排行榜', ' · Board');
     const hk = diffKey(), hv = hcOf(id, hk), hAll = !hcOf(id, 'a') && !hcOf(id, 'b');          // (the added time of this line at this level, said where it is seen: 用户 2026-11-23)
     rc.querySelector('.nt').textContent = own ? tx('每穿过一个圈减 ' + BON[hk] + ' 秒。轻松、标准、难一起排，' + (hAll ? '三档都不加时' : DNAME[hk] + (hv ? '加 ' + hv + ' 秒' : '不加时')) + '，越少越靠前。今日和本周按北京时间零点重新开始。每人只留最好的一次。', 'Each ring passed takes ' + BON[hk] + ' s off. All three levels on one board, ' + (hAll ? 'no level adds time' : T(DNAME[hk]) + (hv ? ' adds ' + hv + ' s' : ' adds nothing')) + '; lowest wins. Today and This week restart at Beijing midnight. Only your best run counts.')
-      : tx('这座山的成绩不上榜，排行榜只算寒烟山。', 'Times on this mountain do not go on the board: only Mt Cold Smoke counts.');
+      : tx('这座山的成绩不上榜，排行榜只算寒烟山。', 'Times on this mountain do not go on the board: only Candanchú counts.');
     const me = rc.querySelector('.me'), ol = rc.querySelector('ol'); me.textContent = tx('读取中…', 'Loading…');
     const sig = RG.pbSig = (RG.pbSig || 0) + 1;
     Rank.top(bd, per, 100).then(r => {
@@ -1132,7 +1132,7 @@ const Rings = (() => {
         if (RG.teSig !== sig) return;
         if (!r || r.err) { a.classList.remove('on'); return; }
         const inTop = r.me && r.rows.some(it => it.rank === +r.me.rank);
-        box.innerHTML = '<h5>' + tx('今日 · 寒烟山速降线', 'Today · Cold Smoke downhill') + '</h5><ol>'
+        box.innerHTML = '<h5>' + tx('今日 · 寒烟山速降线', 'Today · Candanchú downhill') + '</h5><ol>'
           + (r.rows.length ? r.rows.map(it => li(it.rank, it.name, it.t, inTop && it.rank === +r.me.rank)).join('') : '<li class="none">' + tx('今天还没有人上榜，第一个就是你', 'No one yet today: be the first') + '</li>')
           + (r.me && !inTop ? li(r.me.rank, tx('我', 'Me'), r.me.t, true) : '') + '</ol><p class="mo">' + tx('看全部排行 ›', 'Full board ›') + '</p>';
         a.classList.add('on');

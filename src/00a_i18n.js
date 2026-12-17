@@ -40,22 +40,20 @@ const I18N = (() => {
     '落差 M': 'DROP M', '落差': 'DROP', '距离 M': 'DISTANCE M', '距离 KM': 'DISTANCE KM', '极速 KM/H': 'TOP KM/H', '飞行 M': 'AIR M', '飞行 ': 'AIR ',
     '日出': 'Sunrise', '日落': 'Sunset', '加速': 'Tuck', '跳': 'Jump', '换视角': 'Change view', '菜单': 'Menu', '声音开关': 'Sound on or off', '暂停': 'Paused',
     '像握方向盘一样倾斜手机': 'Tilt the phone like a steering wheel',
-    '左手左右推或倾斜手机转弯，转弯时往上推前压搓雪减速，往下推后压压刃拐急': 'Push the left thumb across, or tilt the phone, to turn; in a turn push up (Fore) to skid and slow, down (Aft) to carve tighter',
-    '左手左右推转弯，转弯时往上推前压搓雪减速，往下推后压压刃拐急': 'Push the left thumb across to turn; in a turn push up (Fore) to skid and slow, down (Aft) to carve tighter',
-    '左手往上推「前压」：转弯时搓雪减速 · 往下推「后压」：压刃拐急': 'Left thumb up, Fore: skid and slow in a turn · down, Aft: carve tighter',
+    '左手左右推或倾斜手机转弯，往上推前进，往下推刹车': 'Push the left thumb across, or tilt the phone, to turn; up to push on, down to brake',
+    '左手左右推转弯，往上推前进，往下推刹车': 'Push the left thumb across to turn; up to push on, down to brake',
+    '左手往上推：前进，也能上坡 · 往下推：刹车': 'Left thumb up: push on, uphill too · down: brake',
     '左手 左右推': 'Left thumb across', '转弯。屏幕上任意处按住都行，推得越远转得越急': 'Turn. Hold anywhere on the screen; the further you push, the harder the turn',
-    '左手 往上推': 'Left thumb up', '前压：转弯时板尾甩出去搓雪，用来减速': 'Fore: in a turn the tails swing out and skid, to slow down',
-    '左手 往下推': 'Left thumb down', '后压：转弯时压刃，弯拐得更急、咬得更稳': 'Aft: in a turn the edges bite, a tighter, firmer turn',
-    '斜着推': 'Diagonally', '转弯和前压 / 后压一起': 'Turn and Fore / Aft together',
+    '左手 往上推': 'Left thumb up', '前进：慢的时候撑杖，也能上坡；快的时候压低加速': 'Push on with the poles, uphill too; at speed, tuck',
+    '左手 往下推': 'Left thumb down', '刹车：板子横过来停住；停住后再按住，往后退': 'Brake: the skis swing across and stop you; held once stopped, step back',
+    '斜着推': 'Diagonally', '转弯和前进 / 刹车一起': 'Turn and push on / brake together',
     '像方向盘一样左右倾也能转弯，可以和左手一起用': 'Tip it like a steering wheel to turn too, together with the left thumb',
-    '搓雪减速': 'skid, slow', '压刃拐急': 'carve tight', '前压': 'Fore', '后压': 'Aft', '倾斜手机': 'Tilt the phone',
+    '搓雪减速': 'skid, slow', '压刃拐急': 'carve tight', '前进': 'Go', '刹车': 'Brake', '倾斜手机': 'Tilt the phone',
     '连着转弯，把雪扬起来': 'Link your turns, throw up the snow', '按住「跳」蓄力，松开起跳': 'Hold Jump to load up, let go to fly',
-    '← → 转弯 · 转弯时按 ↓ 压刃拐急 · ↑ 搓雪减速 · 空格 跳 · Shift 加速': '← → to turn · ↓ in a turn to carve tighter · ↑ to skid and slow · Space to jump · Shift to tuck',
+    '鼠标 滑行 · 左键 跳 · 右键 看四周 · 也可用方向键和空格': 'Mouse to ski · left button to jump · right to look around · or the arrows and Space',
+    '移动鼠标 或 ← → 转弯': 'Move the mouse, or ← →, to turn', '鼠标往上 前进 · 往下 刹车 · 左键 跳 · 右键 看四周': 'Mouse up to go · down to brake · left button to jump · right one to look around',
     '按住屏幕，左右拖转弯，转弯时往下拖压刃拐急，往上拖搓雪减速': 'Hold and drag: across to turn, down in a turn to carve tighter, up to skid and slow',
-    '转弯时按住 ↓ 压刃拐急 · ↑ 搓雪减速 · 空格 跳': 'Hold ↓ in a turn to carve tighter · ↑ to skid and slow · Space to jump',
-    '压刃：转弯时按住，人蹲得更低、板子立得更陡，弯拐得更急也咬得更稳；直滑时按住，重心坐到板尾': 'Drive the edges: held in a turn you go lower and tip the skis up further, so the turn is tighter and holds better; held running straight you sit back over the tails',
-    '压板头：板头吃雪、板尾甩出去搓雪，用来减速': 'Weight on the tips: the tips dig in and the tails skid out, to slow you down',
-    '上下拖动': 'Drag up / down', '转弯时往下拖压刃拐急，往上拖搓雪减速': 'Down in a turn carves tighter, up skids to slow you', '前后重心': 'Fore / aft',
+            '上下拖动': 'Drag up / down', '转弯时往下拖压刃拐急，往上拖搓雪减速': 'Down in a turn carves tighter, up skids to slow you', '前后重心': 'Fore / aft',
     '空格 跳（按住蓄力） · ↓ 加速': 'Space to jump (hold to load up) · ↓ to tuck', '← →  或  A D  转弯': '← →  or  A D  to turn',
     '画面断开了': 'THE PICTURE WAS LOST', '点一下重新上山': 'Tap to ski again',
     // ---- 光圈挑战, its replay and its route card (92_rings.js, 93_replay.js, 94_routecard.js; 用户 2026-11-19 00:52 UTC: 中文模式出现了 Challenge)
@@ -99,6 +97,8 @@ const I18N = (() => {
     '还没有人上榜': 'Nobody on the board yet', '榜单还在准备，稍后再看': 'The board is getting ready, look again soon', '暂时读不到榜单，稍后再看': 'The board cannot be read right now, look again soon',
     '今日和本周按北京时间重新开始，总榜一直保留。每人只留最好的一次。': 'Today and this week start again on Beijing time; all time is kept. Each skier keeps only their best.', '今日排名': 'Today',
     'TIME · 天色': 'TIME', 'WEATHER · 天气': 'WEATHER', 'VIEW · 视角': 'VIEW', 'RUN · 路段': 'RUN', 'ENCOUNTER · 偶遇': 'ENCOUNTER', 'MOUNTAIN · 山': 'MOUNTAIN',
+    'GEAR · 滑具': 'GEAR', 'TIME-LAPSE · 延时': 'TIME-LAPSE', '按住屏幕，左右拖动': 'Hold the screen and drag left or right',
+    '滑行': 'Distance', '等高线': 'Contours', '剖面': 'Profile', '山脊线': 'Ridgeline', '平面线稿': 'Plan', '平面线稿·游戏配色': 'Plan, game colours', '还没有路线卡': 'No route card yet', '路线': 'Route', '正在存…': 'Saving…', '没能存到相册，截图就好': 'Could not save it: a screenshot will do',
     'CONTROLS · 操作说明': 'CONTROLS', 'SETTINGS · 设置': 'SETTINGS', 'VERSIONS · 版本对比': 'VERSIONS',
     '选中立刻生效，后面的画面会跟着变。「自动」让一天自己走下去，琥珀色小点是现在走到的时刻。': 'A pick shows at once in the picture behind. Auto lets the day go on by itself; the amber dot marks the hour it has reached.',
     '滑的时候按 V 依次切换，Shift+V 往回；右键拖动或 I J K L 环顾四周。': 'While skiing, V steps through them and Shift+V steps back; right-drag or I J K L to look around.',
@@ -106,10 +106,10 @@ const I18N = (() => {
     '选一种地形，会跳到前方最近的那一段；亮着的是你现在所在的路段。': 'Pick a kind of terrain to go to the nearest stretch of it ahead; the lit one is where you are now.',
     '选了就回到滑雪：动物会出现在前方不远处，航班从天上飞过。': 'A pick takes you back to skiing: the animal turns up a little way ahead, the airliner passes overhead.',
     '每座山由一个编号生成。地址栏里的 #seed-编号 发给别人，就是同一座山。「今日之山」每天一座，所有人同一座，北京时间零点换；从山顶一口气滑完前三段，会记下你的用时。': 'Every mountain grows from a number. Send someone the #seed-number in the address bar and they get the same mountain. Today\'s mountain is one a day, the same for everyone, and changes at midnight Beijing time; ski its first three stretches in one go from the top and your time is kept.',
-    '寒烟山': 'Mount Cold Smoke', '天脊峰': 'Grand Crest', '丹崖谷': 'Red Rock Crest', '雪山': 'Mountains', '天脊远景': 'Grand Crest vista', '3D程序化': '3D procedural', '2.5D深度视差': '2.5D depth parallax', '全景画': 'Panorama painting', '滑过的山': 'Mountains skied', 'SKIED · 滑过的山': 'SKIED',
+    '寒烟山': 'Cold Mountain', '天脊峰': 'Grand Crest', '丹崖谷': 'Red Rock Crest', '雪山': 'Mountains', '天脊远景': 'Grand Crest vista', '3D程序化': '3D procedural', '2.5D深度视差': '2.5D depth parallax', '全景画': 'Panorama painting', '滑过的山': 'Mountains skied', 'SKIED · 滑过的山': 'SKIED',
     '点一座山就换过去。每座山记着你在那儿的最好成绩，存在这台设备上。': 'Pick a mountain to go there. Each one keeps your bests, on this device.',
     '还没滑过': 'Not yet', '今日之山': 'Today\'s mountain', 'say:今日之山': 'TODAY\'S MOUNTAIN', '最远': 'Farthest', '你今天在这座山上：': 'Your best here today: ', '今天还没在这座山上滑过': 'Not skied here yet today', '今日之山：从山顶一口气滑完前三段的平均速度，北京时间零点换山。每人只留最好的一次。': 'Today\'s mountain: average speed over its first three stretches, skied in one go from the top. The mountain changes at midnight Beijing time. Each skier keeps only their best.', '前三段': 'First three', '滑雪时长只算总榜，一直累计。': 'Time skied is all time only, and keeps adding up.', '飞行': 'Air', '今日之山 · 前三段': 'TODAY\'S MOUNTAIN · FIRST THREE', '今日之山 · 平均速度': 'Today\'s mountain · average speed',
-    '转弯（按久了会切雪）': 'Turn (hold longer to carve)', '空格': 'Space', '跳，按住蓄力': 'Jump, hold to load up', '压低加速，慢的时候撑杖': 'Tuck for speed, pole when slow',
+    '转弯（按久了会切雪）': 'Turn (hold longer to carve)', '空格': 'Space', '鼠标　C': 'Mouse　C', '移动滑行（左右转弯，上前进，下刹车），左键跳，按住右键看四周 · 镜头回到身后': 'Move to ski (across to turn, up to go, down to brake), left button to jump, hold the right one to look around · bring the view back behind you', '跳，按住蓄力': 'Jump, hold to load up', '压低加速，慢的时候撑杖': 'Tuck for speed, pole when slow', '压低加速；转弯时按住，压刃拐得更急': 'Tuck for speed; held in a turn, drive the edges for a tighter arc',
     '右键拖　I J K L': 'Right-drag　I J K L', '环顾四周': 'Look around', '换时间 · 换天气': 'Time · weather', '下一种路段': 'Next run', '叫出动物 · 航班': 'Animal · airliner',
     '静音 · 全屏': 'Mute · full screen', '菜单 · 这一页': 'Menu · this page', '菜单 · 这一页 · 版本对比': 'Menu · this page · versions',
     '随机天气': 'Random weather', '最短': 'Shortest', '最长': 'Longest', '过渡': 'Fade', '种子': 'Seed', '不连着同一种': 'Never twice in a row', '秒': 's',
@@ -152,6 +152,8 @@ const I18N = (() => {
     // 一起滑 test link does) starts in Chinese whatever the browser's language; the site itself still follows the browser)
     let t = null; try { t = norm(self.COLD_SMOKE && self.COLD_SMOKE.lang) || (location.protocol === 'file:' ? 'zh' : null); } catch (e) { }
     L.lang = q || s || t || browser(); }
+  // (the web page is in English only; the iOS and visionOS players keep both)
+  const ONLY = /*native{*/self.COLD_SMOKE ? null : /*}native*/'en'; if (ONLY) L.lang = ONLY;
   L.en = () => L.lang === 'en';
   // a string as shown: the English for it in English, itself otherwise (and itself when there is no English for it yet)
   L.t = s => { if (L.lang !== 'en' || s == null) return s; const k = String(s), e = EN[k]; if (e != null) return e; const tk = k.trim(); return EN[tk] != null ? k.replace(tk, EN[tk]) : k; };
@@ -176,7 +178,7 @@ const I18N = (() => {
   L.live = function (e, zh) { e.dataset.zh = zh; e.textContent = L.t(zh); if (!live.includes(e)) live.push(e); return e; };
   // the player's own pick (kept for next time); whoever shows words is told
   L.set = function (lang) {
-    lang = norm(lang); if (!lang || lang === L.lang) return; L.lang = lang;
+    lang = ONLY || norm(lang); if (!lang || lang === L.lang) return; L.lang = lang;
     try { localStorage.setItem(KEY, lang); } catch (e) { }
     L.apply(); for (const f of L.subs) try { f(lang); } catch (e) { console.warn(e); }
   };
